@@ -155,6 +155,15 @@ struct PackLoaderTests {
         #expect(error.message == "Asset name 'Home' is used more than once")
     }
 
+    @Test("image-playground-extender/03#AC3 names that differ only in Unicode composition are duplicates")
+    func duplicateAssetNamesUnicode() throws {
+        let composed = "caf\u{00E9}", decomposed = "cafe\u{0301}"
+        let error = try loadError(pack(assets: """
+        [ { "name": "\(composed)", "prompt": "a" }, { "name": "\(decomposed)", "prompt": "b" } ]
+        """))
+        #expect(error == .duplicateAssetName(decomposed))
+    }
+
     @Test("image-playground-extender/03#AC3 an Asset with a missing name or prompt is rejected naming the field")
     func assetMissingFields() throws {
         let noName = try loadError(pack(assets: #"[ { "prompt": "b" } ]"#))

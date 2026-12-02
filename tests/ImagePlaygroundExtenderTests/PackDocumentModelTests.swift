@@ -35,7 +35,8 @@ struct PackDocumentModelTests {
         #expect(model.errorMessage == "stylePrompt is missing or empty")
     }
 
-    @Test("image-playground-extender/03#AC6 the Pack screen view can be built in each state")
+    // Smoke test only: proves the view constructs in each state. The rendered list is a manual check.
+    @Test("image-playground-extender/03#AC6 smoke: the Pack screen view constructs in each state")
     func viewBuilds() throws {
         let model = PackDocumentModel()
         _ = PackScreen(model: model).body
