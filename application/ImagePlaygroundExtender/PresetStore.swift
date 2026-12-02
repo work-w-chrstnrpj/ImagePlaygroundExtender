@@ -61,7 +61,12 @@ struct PresetStore: Sendable {
     /// A file without an `id`, or with the id of an existing Preset, gets a new id, so nothing is overwritten.
     /// A name another Preset uses becomes `<name> 2`, `<name> 3`, ..., so the two never share an export folder.
     func importPack(from url: URL) throws -> PackDraft {
-        var draft = try PackLoader.draft(from: url)
+        try importDraft(PackLoader.draft(from: url))
+    }
+
+    /// Validates `draft` and saves it as a new Preset, with the id and name rules of `importPack`.
+    func importDraft(_ draft: PackDraft) throws -> PackDraft {
+        var draft = draft
         _ = try PackValidator.validate(draft)
         if FileManager.default.fileExists(atPath: self.url(for: draft.id).path) {
             draft.id = UUID()

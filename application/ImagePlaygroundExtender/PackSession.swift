@@ -166,14 +166,15 @@ final class PackSession {
 
     /// The request for one Asset: text concepts are the Style prompt then the Asset prompt,
     /// low variety, personalization off, and the Pack's reference image when it has one.
-    static func request(for asset: Asset, in pack: Pack) -> GenerationRequest {
+    static func request(for asset: Asset, in pack: Pack, autoAccept: Bool = false) -> GenerationRequest {
         GenerationRequest(
             prompts: [pack.stylePrompt, asset.prompt],
             style: .illustration,
             count: candidatesPerAsset,
             variety: .low,
             personalization: .disabled,
-            referenceImageURL: pack.referenceImageURL
+            referenceImageURL: pack.referenceImageURL,
+            autoAccept: autoAccept
         )
     }
 
@@ -185,8 +186,9 @@ final class PackSession {
 
     /// Generates Candidates for every Asset in order and returns when the run ends.
     /// Does nothing if a run is already going.
-    func run() async {
-        await perform { [self] in await generateAll() }
+    /// `autoAccept` (set by an agent, ADR-0004) has Extender accept each Image Playground image itself.
+    func run(autoAccept: Bool = false) async {
+        await perform { [self] in await generateAll(autoAccept: autoAccept) }
     }
 
     /// Whether "Generate another" can run for `asset` now: no run going and the Asset has finished.
@@ -200,9 +202,9 @@ final class PackSession {
 
     /// Generates more Candidates for one finished Asset and adds them to the ones it has (ticket 09 AC5).
     /// Earlier Candidates and the pick are kept, also when this is cancelled or fails.
-    func generateMore(for asset: Asset) async {
+    func generateMore(for asset: Asset, autoAccept: Bool = false) async {
         guard canGenerateMore(for: asset) else { return }
-        await perform { [self] in await generateExtra(for: asset) }
+        await perform { [self] in await generateExtra(for: asset, autoAccept: autoAccept) }
     }
 
     /// Starts "Generate another" without waiting (for buttons).
@@ -232,7 +234,7 @@ final class PackSession {
         runTask?.cancel()
     }
 
-    private func generateAll() async {
+    private func generateAll(autoAccept: Bool) async {
         do throws(ImageGenerationError) {
             try await generator.checkAvailability()
         } catch {
@@ -253,7 +255,7 @@ final class PackSession {
             }
             setState(.generating, for: asset)
             do throws(ImageGenerationError) {
-                let images = try await generator.generate(Self.request(for: asset, in: pack))
+                let images = try await generator.generate(Self.request(for: asset, in: pack, autoAccept: autoAccept))
                 setState(images.isEmpty
                     ? .failed("The model returned no images.")
                     : .done(images.map { Candidate(image: $0) }), for: asset)
@@ -273,12 +275,12 @@ final class PackSession {
         }
     }
 
-    private func generateExtra(for asset: Asset) async {
+    private func generateExtra(for asset: Asset, autoAccept: Bool) async {
         generatingMore = asset.id
         defer { generatingMore = nil }
         let pack = self.pack
         do throws(ImageGenerationError) {
-            let images = try await generator.generate(Self.request(for: asset, in: pack))
+            let images = try await generator.generate(Self.request(for: asset, in: pack, autoAccept: autoAccept))
             guard isCurrent(asset), !images.isEmpty else { return }
             setState(.done(candidates(for: asset) + images.map { Candidate(image: $0) }), for: asset)
         } catch .cancelled {

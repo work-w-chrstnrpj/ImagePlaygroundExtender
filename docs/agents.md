@@ -1,0 +1,84 @@
+# Driving Extender from an agent (MCP)
+
+Claude Code, Codex or any MCP client can plan and run Extender: create and edit Presets, generate, judge the Candidates, pick and export. **Extender stays the only image generator**: images come from Apple's Image Playground inside Extender. The agent never makes images itself. Decisions: [ADR-0003](adr/0003-agent-control-over-mcp.md) (MCP and the local socket), [ADR-0004](adr/0004-extender-accepts-images-for-autonomous-runs.md) (Auto-accept).
+
+## How it works
+
+- The MCP server is the app's own executable started with `--mcp`. It speaks MCP over stdio and forwards each tool call to the **running** app through `~/Library/Application Support/ImagePlaygroundExtender/control.sock` (owner-only: file 0600, folder 0700).
+- Extender must be open. If it is not, every tool answers "Image Playground Extender is not running. Open Image Playground Extender, then try again."
+- Changes an agent makes show up live in the window, and the window keeps working as usual.
+
+## Setup
+
+Use the path of your built app. For a local build made with `xcodebuild -derivedDataPath build/dd build`, it is `<repo>/build/dd/Build/Products/Debug/ImagePlaygroundExtender.app`. If you copy the app to `/Applications`, use that path instead.
+
+**Claude Code** (one command; `--scope user` makes it available in every project):
+
+```bash
+claude mcp add --scope user image-playground-extender -- /Applications/ImagePlaygroundExtender.app/Contents/MacOS/ImagePlaygroundExtender --mcp
+```
+
+**Codex**: add this to `~/.codex/config.toml` (or run `codex mcp add image-playground-extender -- <same command> --mcp`):
+
+```toml
+[mcp_servers.image-playground-extender]
+command = "/Applications/ImagePlaygroundExtender.app/Contents/MacOS/ImagePlaygroundExtender"
+args = ["--mcp"]
+```
+
+Check: ask the agent "list my Image Playground Extender presets".
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `get_pack_format` | The Pack JSON rules and how generation works. Agents call it before writing a Pack. |
+| `list_presets`, `get_preset` | Saved Presets (id, name, selected, valid, problem); one Preset as Pack JSON. |
+| `create_preset`, `update_preset` | Save a new Preset from a Pack / replace a Preset's Pack. Invalid Packs are refused with the same message as the window. |
+| `edit_preset` | Change only what is sent: `fields` (name, stylePrompt, sizes, removeBackground, referenceImage) and/or `asset` (one Asset by name: add, change prompt/sizes, rename with `newName`, `remove`). |
+| `select_preset`, `duplicate_preset`, `delete_preset` | As the window's sidebar and toolbar. |
+| `import_pack_file`, `export_pack_file` | Read or write a Pack JSON file (absolute paths). |
+| `generate` | Start the run. `autoAccept: true` makes it hands-off (see below). |
+| `get_run_status` | Mode (batch or Image Playground window), output folder, name warning, the open window, the queue, each Asset's state and Candidates as PNG file paths. `waitSeconds` (up to 50) waits for the run to end. |
+| `accept_image`, `skip_asset` | Press Done in the open Image Playground window, or close it and skip that Asset. |
+| `generate_another` | One more Candidate for an Asset (`autoAccept` too). |
+| `pick_candidate`, `export`, `reexport`, `cancel_run` | As the window's buttons. `export` takes `autoPickFirst`. |
+
+Not available, on purpose: changing the export root folder and deleting exported files.
+
+## Accepting images
+
+Each image Image Playground makes has to be accepted (its Done button) to become a Candidate:
+
+- **By you**: leave `autoAccept` off and click Done in each window.
+- **By the agent, step by step**: the agent calls `accept_image` (fails with "not ready" until the image is there) or `skip_asset`.
+- **Fully autonomous**: `generate` / `generate_another` with `autoAccept: true`. Extender presses Done itself on the first image shown. An Asset with no image within 120 seconds (a refused prompt, a stall) is marked failed and the run continues. If Extender cannot find Done (for example after a macOS update changed the window), that Asset waits for you and `get_run_status` says so in `window.note`.
+
+The Image Playground window stays visible while it works.
+
+## Example 1: describe it, the agent organises it
+
+> Make me app icons for a weather app: sun, cloud, rain and snow. Friendly flat style, soft colours, sizes 64, 128, 256 and 512, transparent background. Do it hands-off, pick the best ones and export.
+
+What the agent does:
+
+1. `get_pack_format`, then `create_preset` with a Pack it writes from your description, e.g. Style prompt "flat app icon, friendly rounded shapes, soft pastel colours, centred, plain background", `sizes: [64,128,256,512]`, `removeBackground: true`, and one Asset per icon with a short subject prompt.
+2. `generate` with `autoAccept: true`, then `get_run_status` with `waitSeconds` until `running` is false.
+3. Opens each Candidate's PNG file to judge it. If one is off, `generate_another` (with `autoAccept`) for that Asset.
+4. `pick_candidate` for each Asset, then `export`. It reports the folder, e.g. `~/Pictures/ImagePlaygroundExtender/weather-icons/`.
+
+## Example 2: give it a picture
+
+> Here is a screenshot of my game's logo: /Users/me/Desktop/logo.png. Make a matching set of item icons (sword, shield, potion) in that style, hands-off.
+
+What the agent does:
+
+1. Looks at the picture itself (its own vision) and writes the Style prompt from it (colours, line weight, shading, mood).
+2. Optionally sets `referenceImage` to `/Users/me/Desktop/logo.png`, so Image Playground uses it as the starting image for every Asset.
+3. Continues as in example 1: `create_preset`, `generate` with `autoAccept`, judge, pick, `export`.
+
+## Troubleshooting
+
+- "Image Playground Extender is not running": open the app; the agent can retry.
+- An Asset "failed: No image within 120s": Image Playground refused or stalled. Rephrase its prompt with `edit_preset` and `generate_another`.
+- `window.note` says Done was not found: click Done yourself; please report it, Apple's window probably changed.

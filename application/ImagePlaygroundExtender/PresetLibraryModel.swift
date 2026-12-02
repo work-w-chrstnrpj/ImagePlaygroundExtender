@@ -154,6 +154,33 @@ final class PresetLibraryModel {
         attempt { add(try store.importPack(from: url)) }
     }
 
+    /// Saves a Pack sent by an agent as a new Preset and selects it (ticket 10). Nil, with `storeError`, if refused.
+    @discardableResult
+    func importDraft(_ draft: PackDraft) -> PackDraft? {
+        var saved: PackDraft?
+        attempt {
+            let draft = try store.importDraft(draft)
+            add(draft)
+            saved = draft
+        }
+        return saved
+    }
+
+    /// Replaces the selected draft with `draft`, keeping the selected Preset's id (an agent's update, ticket 10).
+    func replaceSelected(with draft: PackDraft) {
+        edit { current in
+            let id = current.id
+            current = draft
+            current.id = id
+        }
+    }
+
+    /// Writes the Preset `id` as a Pack JSON file without changing the selection (an agent's export, ticket 10).
+    func exportPack(id: UUID, to url: URL) {
+        guard let draft = presets.first(where: { $0.id == id }) else { return }
+        attempt { try store.export(draft, to: url) }
+    }
+
     /// Writes the selected Preset as a Pack JSON file.
     func exportPack(to url: URL) {
         guard let draft else { return }

@@ -23,6 +23,8 @@ struct GenerationRequest: Sendable, Equatable {
     var personalization: Personalization = .automatic
     /// Optional reference image file, used as an image concept.
     var referenceImageURL: URL? = nil
+    /// Accept the first image the Image Playground window shows, with no click (ADR-0004). Ignored by the batch model.
+    var autoAccept: Bool = false
 }
 
 enum GenerationStyle: String, Sendable, CaseIterable {

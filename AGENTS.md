@@ -48,6 +48,7 @@ grill-with-docs → design (if needed) → to-spec → to-tickets → implement 
 | Decisions (why) | `docs/adr/` |
 | Architecture overview | `docs/architecture.md` |
 | Pack JSON file format | `docs/pack-format.md` |
+| Driving the app from an agent (MCP) | `docs/agents.md` |
 | Team documents (read-only) | `docs/inputs/` |
 | Designs (ERD (Entity Relationship Diagram), flows, API (Application Programming Interface) changes) | `docs/design/` |
 | Current system reference | `docs/api/`, `docs/database/`, `docs/deployment/`, `docs/testing/` |

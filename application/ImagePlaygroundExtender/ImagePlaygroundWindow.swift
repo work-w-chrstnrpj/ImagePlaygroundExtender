@@ -58,6 +58,37 @@ private final class ImagePlaygroundWindowCoordinator: NSObject, ImagePlaygroundV
             window.setFrameOrigin(NSPoint(x: main.frame.midX - window.frame.width / 2, y: main.frame.midY - window.frame.height / 2))
         }
         window.makeKeyAndOrderFront(nil)
+        presenter.acceptHandler = { [weak self] in self?.pressDone() ?? .noWindow }
+    }
+
+    /// Presses Image Playground's Done button (ADR-0004). It is an accessibility element of Apple's view inside this
+    /// window (found by the ticket 10 prototype), so no Accessibility permission is needed. Apple's elements answer the
+    /// NSAccessibility methods without formally adopting the protocol, so they are called dynamically.
+    private func pressDone() -> ImagePlaygroundPresenter.AcceptResult {
+        guard let window = shown?.controller.view.window else { return .noWindow }
+        guard let done = Self.doneButton(in: window) else { return .notFound }
+        guard done.isAccessibilityEnabled?() ?? true else { return .notReady }
+        return done.accessibilityPerformPress?() == true ? .pressed : .notReady
+    }
+
+    /// The button labelled Done in Apple's view; else the last of its buttons (Cancel comes first), for other languages.
+    private static func doneButton(in window: NSWindow) -> AnyObject? {
+        var buttons: [AnyObject] = []
+        func visit(_ element: AnyObject, depth: Int) {
+            guard depth < 8 else { return }
+            if (element.accessibilityRole?() ?? nil) == .button { buttons.append(element) }
+            for child in (element.accessibilityChildren?() ?? nil) ?? [] { visit(child as AnyObject, depth: depth + 1) }
+        }
+        guard let content = window.contentView else { return nil }
+        let hosting = Self.descendant(of: content) { "\(type(of: $0))".contains("GPImageEditionView") }
+        visit(hosting ?? content, depth: 0)
+        return buttons.first { ($0.accessibilityLabel?() ?? nil) == "Done" } ?? (buttons.count >= 2 ? buttons.last : nil)
+    }
+
+    private static func descendant(of view: NSView, where match: (NSView) -> Bool) -> NSView? {
+        if match(view) { return view }
+        for sub in view.subviews { if let found = descendant(of: sub, where: match) { return found } }
+        return nil
     }
 
     static func controller(for generation: GenerationRequest) -> ImagePlaygroundViewController {

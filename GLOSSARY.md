@@ -44,6 +44,22 @@ _Avoid_: template, profile, saved settings
 The picked Candidate before resizing or background removal, kept in `_raw/`.
 _Avoid_: original, source image
 
+**Accept**:
+Confirming the image shown in Apple's Image Playground window (its Done button), which makes it a Candidate. Done by the owner, or by Extender itself when Auto-accept is on.
+_Avoid_: approve, confirm, save
+
+**Auto-accept**:
+A run option (set by an agent) where Extender accepts the first image Image Playground shows for each Asset, so the run needs no clicks. No image within 120 seconds fails that Asset.
+_Avoid_: auto-approve, headless mode
+
+**Agent**:
+An AI assistant (Claude Code, Codex, any MCP client) that drives Extender through its MCP tools. It plans Packs and runs; Extender stays the only generator.
+_Avoid_: bot, AI, assistant (alone)
+
+**Skip**:
+Closing an Asset's Image Playground window without an image; the Asset is marked skipped and the queue moves on.
+_Avoid_: dismiss, ignore
+
 <!-- Add project terms below in the same shape:
 **Term**:
 What it means in this project.

@@ -20,7 +20,16 @@ enum PackLoader {
         } catch {
             throw .unreadable(path: url.path)
         }
+        return try draft(
+            from: data,
+            fallbackName: nameFromFile ? url.deletingPathExtension().lastPathComponent : "",
+            folder: url.deletingLastPathComponent()
+        )
+    }
 
+    /// Reads Pack JSON data into a draft without validating it (for example a Pack sent by an agent, ticket 10).
+    /// A blank `name` becomes `fallbackName`; a relative reference image path resolves against `folder`.
+    static func draft(from data: Data, fallbackName: String, folder: URL) throws(PackError) -> PackDraft {
         let file: PackFile
         do {
             file = try JSONDecoder().decode(PackFile.self, from: data)
@@ -33,9 +42,9 @@ enum PackLoader {
         let trimmedName = file.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return PackDraft(
             id: file.id ?? UUID(),
-            name: trimmedName.isEmpty && nameFromFile ? url.deletingPathExtension().lastPathComponent : trimmedName,
+            name: trimmedName.isEmpty ? fallbackName : trimmedName,
             stylePrompt: file.stylePrompt ?? "",
-            referenceImagePath: absolutePath(file.referenceImage, relativeTo: url.deletingLastPathComponent()),
+            referenceImagePath: absolutePath(file.referenceImage, relativeTo: folder),
             sizes: file.sizes?.map(\.value) ?? [],
             removeBackground: file.removeBackground ?? false,
             assets: (file.assets ?? []).map { asset in

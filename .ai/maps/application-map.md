@@ -6,7 +6,7 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 
 ## Entry points
 
-- App entry (`@main`, one `WindowGroup`) → `application/ImagePlaygroundExtender/ImagePlaygroundExtenderApp.swift`
+- App (one `WindowGroup`; launched by `Main.swift`) → `application/ImagePlaygroundExtender/ImagePlaygroundExtenderApp.swift`
 - Xcode project and shared scheme → `ImagePlaygroundExtender.xcodeproj`
 
 ## Pages or screens
@@ -36,7 +36,8 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 
 - `ImageGenerating` protocol, request and error types → `application/ImagePlaygroundExtender/ImageGenerating.swift`
 - Real adapter on `ImageCreator` (deprecated; builds concepts, style and options mapping) → `application/ImagePlaygroundExtender/ImageCreatorGenerator.swift`
-- Image Playground window fallback: presenter bridge, `WindowImageGenerator`, `FallbackGenerator` → `application/ImagePlaygroundExtender/ImagePlaygroundPresenter.swift`
+- Agent control (MCP, ADR-0003/0004): `--mcp` entry → `application/ImagePlaygroundExtender/Main.swift`; MCP JSON-RPC → `application/ImagePlaygroundExtender/MCPServer.swift`; socket server and client → `application/ImagePlaygroundExtender/ControlSocket.swift`; tool list, instructions, Pack format text → `application/ImagePlaygroundExtender/ControlTools.swift`; tool behaviour → `application/ImagePlaygroundExtender/ControlHandler.swift`; JSON values → `application/ImagePlaygroundExtender/JSONValue.swift`
+- Image Playground window fallback: presenter bridge (also Auto-accept polling, accept/skip), `WindowImageGenerator`, `FallbackGenerator` → `application/ImagePlaygroundExtender/ImagePlaygroundPresenter.swift`
 - Shows Apple's `ImagePlaygroundViewController` in its own window (second file importing `ImagePlayground`) → `application/ImagePlaygroundExtender/ImagePlaygroundWindow.swift`
 - Pack exporter (output folder, `_raw/`, resizing, oversize flags, `RawProcessing` hook) → `application/ImagePlaygroundExtender/PackExporter.swift`
 - Background removal (`BackgroundRemover`, `ForegroundMasking`, Vision masker) → `application/ImagePlaygroundExtender/BackgroundRemover.swift`

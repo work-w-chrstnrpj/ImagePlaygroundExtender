@@ -14,9 +14,29 @@ final class ImagePlaygroundPresenter {
         let generation: GenerationRequest
     }
 
+    /// What pressing the window's Done button did (ADR-0004).
+    enum AcceptResult: Equatable, Sendable {
+        case pressed
+        /// Done is there but disabled: no image is ready yet.
+        case notReady
+        /// Done could not be found (for example Apple changed the window).
+        case notFound
+        case noWindow
+    }
+
     /// The window to show; nil when none is open.
     private(set) var current: Request?
+    /// Why an Auto-accept window is waiting for the owner, if it is; nil otherwise.
+    private(set) var note: String?
+    /// Presses Done in the open window; set by the window host. Nil when no window can be pressed.
+    var acceptHandler: (@MainActor () -> AcceptResult)?
+    /// With Auto-accept, an Asset with no image after this long fails ("No image within …").
+    var autoAcceptTimeout: Duration = .seconds(120)
+    /// With Auto-accept, how long Done may be missing before the Asset is left to the owner.
+    var doneSearchGrace: Duration = .seconds(15)
+    var pollInterval: Duration = .milliseconds(500)
     private var continuation: CheckedContinuation<Result<URL, ImageGenerationError>, Never>?
+    private var autoAcceptTask: Task<Void, Never>?
 
     /// Shows the window for `generation` and returns the file of the image the owner accepted.
     /// Throws `.cancelled` when the owner closes the window or the calling task is cancelled.
@@ -29,6 +49,9 @@ final class ImagePlaygroundPresenter {
             await withCheckedContinuation { continuation in
                 self.continuation = continuation
                 self.current = request
+                if generation.autoAccept {
+                    self.autoAcceptTask = Task { [weak self] in await self?.autoAccept(request.id) }
+                }
             }
         } onCancel: {
             Task { @MainActor in self.cancel(request.id) }
@@ -48,6 +71,47 @@ final class ImagePlaygroundPresenter {
         finish(.failure(.cancelled))
     }
 
+    /// Presses Done in the open window (the `accept_image` tool).
+    func accept() -> AcceptResult {
+        guard current != nil else { return .noWindow }
+        return acceptHandler?() ?? .notFound
+    }
+
+    /// Closes the open window without an image (the `skip_asset` tool); false when none is open.
+    @discardableResult
+    func skip() -> Bool {
+        guard let current else { return false }
+        cancel(current.id)
+        return true
+    }
+
+    /// Auto-accept: presses Done as soon as it is enabled; fails the Asset after `autoAcceptTimeout`; if Done is not
+    /// found within `doneSearchGrace`, stops and leaves the window to the owner with a `note`.
+    private func autoAccept(_ id: UUID) async {
+        let clock = ContinuousClock()
+        let start = clock.now
+        var pressed = false
+        while current?.id == id, !Task.isCancelled {
+            if !pressed {
+                switch accept() {
+                case .pressed:
+                    pressed = true
+                case .notFound where clock.now - start >= doneSearchGrace:
+                    note = "Waiting for the owner: Extender could not find Image Playground's Done button, so it cannot accept the image itself."
+                    return
+                default:
+                    break
+                }
+            }
+            if clock.now - start >= autoAcceptTimeout {
+                let seconds = Double(autoAcceptTimeout.components.seconds) + Double(autoAcceptTimeout.components.attoseconds) / 1e18
+                finish(.failure(.failed("No image within \(seconds.formatted(.number.precision(.fractionLength(0...1))))s")))
+                return
+            }
+            do { try await Task.sleep(for: pollInterval) } catch { return }
+        }
+    }
+
     /// The window with id `id` closed. If it closed without an image, that is a cancel.
     func dismissed(_ id: UUID) {
         cancel(id)
@@ -56,6 +120,9 @@ final class ImagePlaygroundPresenter {
     private func finish(_ result: Result<URL, ImageGenerationError>) {
         let continuation = self.continuation
         self.continuation = nil
+        autoAcceptTask?.cancel()
+        autoAcceptTask = nil
+        note = nil
         current = nil
         continuation?.resume(returning: result)
     }
