@@ -10,7 +10,7 @@ A Pack is one JSON file. The app opens it with "Open Pack…", validates it, and
 | `stylePrompt` | text | yes | Applied to every Asset. Trimmed; must not be empty. |
 | `referenceImage` | text (path) | no | Image file used as an anchor for every Asset. Relative paths resolve against the Pack file's folder; absolute and `~` paths are used as is. Must exist and be a file. Blank means no reference image. |
 | `sizes` | list of integers | yes | Square target sizes in pixels. At least one; every value a positive whole number (`64.0` counts as 64; `"64"`, `12.5`, `true`, `null` are rejected). |
-| `removeBackground` | true or false | no | Remove the background on export. Default `false`. |
+| `removeBackground` | true or false | no | Remove the background on export (see Output layout). Default `false`. |
 | `assets` | list of Assets | yes | At least one. |
 
 Each Asset:
@@ -74,4 +74,5 @@ Export writes into `<output root>/<name>/`. The output root defaults to `~/Pictu
 - **Picking:** each Asset exports the Candidate the owner clicked. With "Auto-pick first" on, Assets without a pick export their first Candidate. Assets without either are skipped and listed.
 - **Re-export from `_raw`:** writes every size again from `_raw/<asset>.png` using the Pack's current sizes (edit the file, open it again, press "Re-export from _raw"). It never generates. An Asset with no Raw image is reported and the others still export. Files for sizes that were removed from the Pack are not deleted.
 - **Another Pack's folder is never overwritten:** export refuses a folder whose `.pack-source` names a different Pack file, and an existing non-empty folder with no `.pack-source` (only `.DS_Store` is ignored). Nothing is written and the error names the folder. Rename the Pack (`name`) or move the folder.
+- **Background removal (`removeBackground`):** applied to the sized PNGs only, never to `_raw/`. On: the on-device Vision foreground mask becomes the alpha channel, so the background is transparent. If no foreground is found, that Asset is exported with its background and the result shows the warning "No foreground found; background kept."; the other Assets still export. Off: the sized PNGs have no alpha channel (fully opaque). Because it works from `_raw/`, you can switch it on later and re-export without generating.
 - **Errors:** one Asset failing (write, read or processing) is reported for that Asset and does not stop the others.
