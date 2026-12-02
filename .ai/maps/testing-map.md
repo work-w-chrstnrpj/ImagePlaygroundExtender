@@ -18,6 +18,7 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 - Reference image as an image concept, with and without (`07#AC1`, `07#AC2`) → `tests/ImagePlaygroundExtenderTests/ReferenceImageTests.swift`
 - `ImageCreator` error mapping → `tests/ImagePlaygroundExtenderTests/ImageCreatorGeneratorTests.swift`
 - Agent control: MCP protocol, Presets, runs, window parity, Auto-accept, socket (`image-playground-extender/10#AC1`–`#AC8`) → `tests/ImagePlaygroundExtenderTests/AgentControlTests.swift`
+- Agent status and presence, app icon in the bundle (`image-playground-extender/12#AC1`–`#AC6`) → `tests/ImagePlaygroundExtenderTests/AgentStatusTests.swift`
 - Window bridge, window generator, fallback generator (`image-playground-extender/09#AC1`, `#AC2`, `#AC4`) → `tests/ImagePlaygroundExtenderTests/WindowGenerationTests.swift`
 - Queue, skip on window cancel, Generate another (`image-playground-extender/09#AC3`–`#AC5`) → `tests/ImagePlaygroundExtenderTests/PackSessionTests.swift` (`PackSessionQueueTests`)
 

@@ -8,6 +8,18 @@ Claude Code, Codex or any MCP client can plan and run Extender: create and edit 
 - Extender must be open. If it is not, every tool answers "Image Playground Extender is not running. Open Image Playground Extender, then try again."
 - Changes an agent makes show up live in the window, and the window keeps working as usual.
 
+## Seeing the agent in the window
+
+The toolbar shows who is connected and what they are doing:
+
+- **No agent** (dim): no MCP session is running.
+- **Connected: Claude Code** (green dot): an agent's MCP session is running. The name is the client's own (Claude Code, Codex, or whatever the client calls itself). Two or more at once show as "2 agents".
+- **Working: Generate** (spinner): a tool call is running right now.
+
+Hover over it for the connected agents and the last few actions with their times (repeated calls such as `get_run_status` are counted, failed ones are marked).
+
+The `--mcp` process says hello to the app when the agent starts its session and keeps that connection open, so the status clears within a moment of the agent quitting. If the agent started before Extender, it connects by itself once Extender opens (it retries every 2 seconds).
+
 ## Setup
 
 Use the path of your built app. For a local build made with `xcodebuild -derivedDataPath build/dd build`, it is `<repo>/build/dd/Build/Products/Debug/ImagePlaygroundExtender.app`. If you copy the app to `/Applications`, use that path instead.

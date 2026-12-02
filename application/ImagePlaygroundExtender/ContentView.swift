@@ -7,6 +7,8 @@ struct ContentView: View {
     @State private var library: PresetLibraryModel
     /// Lets agents drive the app over MCP (ADR-0003); not started when the app only hosts unit tests.
     @State private var control: ControlServer?
+    /// Which agents are connected and what they are doing (toolbar).
+    @State private var agentStatus = AgentStatus()
 
     /// Generation uses the silent model when macOS allows it, otherwise Apple's Image Playground window (ADR-0002).
     init() {
@@ -21,7 +23,12 @@ struct ContentView: View {
                 library: library, candidateFolder: ControlHandler.defaultCandidateFolder, presenter: presenter,
                 mode: { (try? await primary.checkAvailability()) != nil ? "batch" : "image-playground-window" }
             )
-            _control = State(initialValue: ControlServer { tool, arguments in await handler.handle(tool: tool, arguments: arguments) })
+            let status = AgentStatus()
+            _agentStatus = State(initialValue: status)
+            _control = State(initialValue: ControlServer(onEvent: { event in
+                // Main queue keeps the socket's events in order.
+                DispatchQueue.main.async { MainActor.assumeIsolated { status.apply(event) } }
+            }) { tool, arguments in await handler.handle(tool: tool, arguments: arguments) })
         }
     }
 
@@ -29,6 +36,9 @@ struct ContentView: View {
         PresetLibraryView(model: library)
             .frame(minWidth: 760, minHeight: 560)
             .imagePlaygroundWindow(presenter)
+            .toolbar {
+                ToolbarItem(placement: .status) { AgentStatusView(status: agentStatus) }
+            }
             .task {
                 do { try control?.start() } catch {
                     FileHandle.standardError.write(Data("Agent control socket not started: \(error.localizedDescription)\n".utf8))

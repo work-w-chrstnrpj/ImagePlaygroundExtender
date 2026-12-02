@@ -14,6 +14,8 @@ The owner wants AI agents (Claude Code, Codex) to plan Packs and drive Extender,
 
 The app's executable, started with `--mcp`, is a stdio MCP server (JSON-RPC 2.0, hand-written, no dependency). It holds no state: each `tools/call` is forwarded as one JSON line over a Unix domain socket to the running app, at `~/Library/Application Support/ImagePlaygroundExtender/control.sock` (mode 0600 in a 0700 folder). In the app, `ControlHandler` turns each call into the same `PresetLibraryModel` and `PackSession` operations the window uses. Tools edit Presets, start Generate, report the run (Candidates as PNG file paths), pick, export; none accepts or returns generated image data from elsewhere.
 
+Addendum (ticket 12): each `--mcp` process also opens a presence connection, sending one line `{"hello": {"session", "client", "version"}}` (the client name comes from MCP `initialize`) and keeping it open for the session, reconnecting every 2 s while the app is closed. The app holds each presence connection on its own thread, so it never blocks tool calls, and tool call lines carry the same `session`. The app turns these into the toolbar's agent status.
+
 ## Alternatives
 
 - MCP over HTTP inside the app: one process, but opens a TCP port (any local process or browser page could reach it) and Codex support for HTTP MCP is newer.
