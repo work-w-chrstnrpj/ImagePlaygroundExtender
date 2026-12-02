@@ -9,7 +9,7 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 - All Swift Testing tests, one target (`ImagePlaygroundExtenderTests`) → `tests/ImagePlaygroundExtenderTests`
 - Scaffold checks, tests named `image-playground-extender/01#ACn` → `tests/ImagePlaygroundExtenderTests/ScaffoldTests.swift`
 - Pack decoding and validation, `image-playground-extender/03#AC1-5` → `tests/ImagePlaygroundExtenderTests/PackLoaderTests.swift`
-- Pack screen model, `image-playground-extender/03#AC6` and `04#AC6` → `tests/ImagePlaygroundExtenderTests/PackDocumentModelTests.swift`
+- Preset library model over a temp Presets folder and output root (edits, live validation, presets, import/export, folder ownership by id; also `03#AC6`, `04#AC6` through import), `image-playground-extender/08#AC1-5` → `tests/ImagePlaygroundExtenderTests/PresetLibraryTests.swift`
 - Pack session against a scripted fake (failure, unavailable, cancel gate), `image-playground-extender/04#AC1-6` → `tests/ImagePlaygroundExtenderTests/PackSessionTests.swift`
 - Pick and export into temp folders, PNG sizes and colours read back from files, re-export with a counting fake, `image-playground-extender/05#AC1-7` → `tests/ImagePlaygroundExtenderTests/PackExportTests.swift`
 - Background removal with real on-device Vision (synthetic disc and flat images) and injected masks, alpha read back from PNGs, `image-playground-extender/06#AC1-4` → `tests/ImagePlaygroundExtenderTests/BackgroundRemovalTests.swift`

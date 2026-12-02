@@ -113,16 +113,14 @@ final class PresetLibraryModel {
     /// Takes sizes typed as text. Parsed sizes go into the draft; text that does not parse shows the same error
     /// as a wrong value in a file. Blank per-Asset sizes mean "use the Pack sizes".
     func setSizesText(_ text: String, forAsset asset: UUID?) {
-        let parsed = try? PackValidator.parseSizes(text, field: "sizes")
-        edit { draft in
-            guard let parsed else { return }
+        if let parsed = try? PackValidator.parseSizes(text, field: "sizes") {
             if let asset {
-                guard let index = draft.assets.firstIndex(where: { $0.id == asset }) else { return }
-                draft.assets[index].sizes = parsed.isEmpty ? nil : parsed
+                editAsset(id: asset) { $0.sizes = parsed.isEmpty ? nil : parsed }
             } else {
-                draft.sizes = parsed
+                edit { $0.sizes = parsed }
             }
         }
+        // Set after the edit, which drops typed text for sizes it changed.
         sizeInputs[asset] = text
         revalidate()
     }

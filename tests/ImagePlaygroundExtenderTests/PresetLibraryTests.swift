@@ -490,6 +490,12 @@ struct PresetLibraryTests {
         #expect(model.session?.pack.id != first)
     }
 
+    @Test("image-playground-extender/08#AC3 the app hosting the tests does not use the owner's Presets folder")
+    func testHostUsesTempPresets() {
+        #expect(ContentView.presetsFolder != PresetStore.defaultFolder)
+        #expect(PresetStore.defaultFolder.path.hasSuffix("Library/Application Support/ImagePlaygroundExtender/Presets"))
+    }
+
     // MARK: Smoke
 
     // Smoke test only: proves the views construct with and without a selection. Layout is a manual check.
