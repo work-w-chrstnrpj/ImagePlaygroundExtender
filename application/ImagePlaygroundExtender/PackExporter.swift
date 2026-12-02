@@ -54,7 +54,9 @@ enum PackExportError: Error, Equatable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .folderOwnedByAnotherPack(let folder, let owner):
-            "Not exported: \(folder) belongs to another Pack (\(owner)). Rename this Pack, move that folder, or delete its \(PackExporter.markerFileName) file to release it."
+            owner.hasPrefix("/")
+                ? "Not exported: \(folder) was exported before Presets (its \(PackExporter.markerFileName) names the Pack file \(owner)). If it is this Pack's, delete \(folder)/\(PackExporter.markerFileName) to let this Preset use it; _raw/ is kept. Otherwise rename this Pack."
+                : "Not exported: \(folder) belongs to another Pack (\(owner)). Rename this Pack, move that folder, or delete its \(PackExporter.markerFileName) file to release it."
         case .folderNotCreatedByApp(let folder):
             "Not exported: \(folder) already exists with files this app did not write. Rename this Pack or move that folder."
         case .cannotPrepareFolder(let folder, let reason):

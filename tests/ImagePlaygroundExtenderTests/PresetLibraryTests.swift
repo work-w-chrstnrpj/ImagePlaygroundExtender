@@ -453,7 +453,62 @@ struct PresetLibraryTests {
         let session = try await runAndExport(model)
 
         #expect(session.exportError?.contains("/Users/me/packs/icons.json") == true)
+        #expect(session.exportError?.contains("exported before Presets") == true)
         #expect(files(in: folder) == [PackExporter.markerFileName])
+    }
+
+    @Test("image-playground-extender/08#AC5 a name another Preset already uses shows a warning while editing")
+    func duplicateNameWarning() throws {
+        let sandbox = try Sandbox()
+        defer { sandbox.remove() }
+        let model = makeModel(sandbox)
+        setUpIcons(model, name: "icons")
+        model.newPreset()
+        #expect(model.nameWarning == nil)
+
+        model.edit { $0.name = "Icons" }
+        #expect(model.nameWarning?.contains("Icons") == true)
+
+        model.edit { $0.name = "icons-2" }
+        #expect(model.nameWarning == nil)
+    }
+
+    @Test("image-playground-extender/08#AC5 importing a Pack whose name a Preset already uses gives it a unique name")
+    func importGetsUniqueName() throws {
+        let sandbox = try Sandbox()
+        defer { sandbox.remove() }
+        let model = makeModel(sandbox)
+        setUpIcons(model, name: "icons")
+        let file = try sandbox.write(#"{ "name": "icons", "stylePrompt": "s", "sizes": [64], "assets": [ { "name": "a", "prompt": "b" } ] }"#)
+
+        model.importPack(from: file)
+
+        #expect(model.draft?.name == "icons 2")
+        #expect(model.nameWarning == nil)
+    }
+
+    @Test("image-playground-extender/08#AC3 a Preset file is identified by its file name, so stray or copied files cannot duplicate or strand a Preset")
+    func presetIdentityFromFileName() throws {
+        let sandbox = try Sandbox()
+        defer { sandbox.remove() }
+        try FileManager.default.createDirectory(at: sandbox.presets, withIntermediateDirectories: true)
+        let id = UUID()
+        let noIdJSON = #"{ "name": "handmade", "stylePrompt": "s", "sizes": [64], "assets": [ { "name": "a", "prompt": "b" } ] }"#
+        try Data(noIdJSON.utf8).write(to: sandbox.presets.appending(path: "\(id.uuidString).json"))
+        // A Finder copy and a file with a non-UUID name: not Presets.
+        try Data(noIdJSON.utf8).write(to: sandbox.presets.appending(path: "\(id.uuidString) copy.json"))
+        try Data(noIdJSON.utf8).write(to: sandbox.presets.appending(path: "notes.json"))
+        let store = PresetStore(folder: sandbox.presets)
+
+        #expect(store.list().map(\.id) == [id])
+        #expect(store.list().map(\.id) == [id]) // stable across reads
+
+        let model = makeModel(sandbox)
+        model.edit { $0.stylePrompt = "edited" }
+        #expect(PresetStore(folder: sandbox.presets).list().map(\.id) == [id]) // no second file appeared
+        model.delete(id: id)
+        #expect(model.storeError == nil)
+        #expect(!files(in: sandbox.presets).contains("\(id.uuidString).json"))
     }
 
     // MARK: Earlier criteria, now through import (the window no longer opens Pack files directly)

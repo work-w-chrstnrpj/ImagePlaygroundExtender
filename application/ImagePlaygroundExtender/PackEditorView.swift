@@ -51,6 +51,10 @@ struct PackEditorView: View {
             }
             .frame(maxHeight: 360)
 
+            if let nameWarning = model.nameWarning {
+                Label(nameWarning, systemImage: "exclamationmark.circle")
+                    .foregroundStyle(.orange)
+            }
             if let errorMessage = model.errorMessage {
                 Label(errorMessage, systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.red)

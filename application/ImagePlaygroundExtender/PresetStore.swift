@@ -15,12 +15,19 @@ struct PresetStore: Sendable {
         self.folder = folder
     }
 
-    /// Every saved Preset, sorted by name ignoring case. Files that cannot be read are skipped.
+    /// Every saved Preset, sorted by name ignoring case. A Preset is identified by its file name (`<uuid>.json`),
+    /// which wins over any `id` inside, so a file without one keeps a stable id and stays deletable.
+    /// Files whose name is not a UUID (a Finder copy, notes) and files that cannot be read are skipped.
     func list() -> [PackDraft] {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         return files
             .filter { $0.pathExtension == "json" }
-            .compactMap { try? PackLoader.draft(from: $0, nameFromFile: false) }
+            .compactMap { file -> PackDraft? in
+                guard let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent),
+                      var draft = try? PackLoader.draft(from: file, nameFromFile: false) else { return nil }
+                draft.id = id
+                return draft
+            }
             .sorted(by: Self.displayOrder)
     }
 
@@ -52,12 +59,14 @@ struct PresetStore: Sendable {
 
     /// Reads and validates a Pack JSON file (the same errors as loading it), then saves it as a new Preset.
     /// A file without an `id`, or with the id of an existing Preset, gets a new id, so nothing is overwritten.
+    /// A name another Preset uses becomes `<name> 2`, `<name> 3`, ..., so the two never share an export folder.
     func importPack(from url: URL) throws -> PackDraft {
         var draft = try PackLoader.draft(from: url)
         _ = try PackValidator.validate(draft)
         if FileManager.default.fileExists(atPath: self.url(for: draft.id).path) {
             draft.id = UUID()
         }
+        draft.name = uniqueName(startingWith: draft.name)
         try save(draft)
         return draft
     }

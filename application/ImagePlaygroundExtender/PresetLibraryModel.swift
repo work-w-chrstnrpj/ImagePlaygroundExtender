@@ -16,6 +16,9 @@ final class PresetLibraryModel {
     private(set) var errorMessage: String?
     /// The last import, export or save problem; nil when the last one worked.
     private(set) var storeError: String?
+    /// Set while another Preset uses the selected Preset's name (ignoring case): their exports would share a folder,
+    /// so the second export would be refused.
+    private(set) var nameWarning: String?
     /// The run for the selected Preset. Kept (with its Candidates) while an edit makes the draft invalid;
     /// nil only when the selected draft has never been valid.
     private(set) var session: PackSession?
@@ -100,6 +103,8 @@ final class PresetLibraryModel {
             sizeInputs[asset.id] = nil
         }
         attempt { try store.save(after) }
+        // Re-sort only when a name changed, so the sidebar does not shuffle while other fields are typed.
+        if after.name != before.name { presets.sort(by: PresetStore.displayOrder) }
         revalidate()
     }
 
@@ -176,12 +181,17 @@ final class PresetLibraryModel {
     }
 
     private func revalidate() {
-        presets.sort(by: PresetStore.displayOrder)
         guard let draft else {
             pack = nil
             errorMessage = nil
+            nameWarning = nil
             return
         }
+        let name = draft.name.trimmingCharacters(in: .whitespaces)
+        let clash = !name.isEmpty && presets.contains {
+            $0.id != draft.id && $0.name.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare(name) == .orderedSame
+        }
+        nameWarning = clash ? "Another Preset is also named '\(name)'. They would export into the same folder, so rename one." : nil
         do throws(PackError) {
             try checkTypedSizes(in: draft)
             let valid = try PackValidator.validate(draft)
