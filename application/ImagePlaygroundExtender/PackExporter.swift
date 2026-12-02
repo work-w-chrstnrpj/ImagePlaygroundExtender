@@ -2,24 +2,17 @@ import CoreGraphics
 import Foundation
 import ImageIO
 
-/// A step applied to the Raw image before it is resized (ticket 06: background removal).
+/// A step applied to the Raw image before it is resized; the app uses `BackgroundRemover`.
 /// It never changes the file in `_raw/`, so it can be switched on later and re-exported without generating.
 protocol RawProcessing: Sendable {
     /// Returns the image to resize, with an optional warning for this Asset. Throwing fails this Asset only.
-    func process(_ raw: CGImage, asset: Asset, pack: Pack) throws -> ProcessedRaw
+    func process(_ raw: CGImage, asset: Asset, pack: Pack) async throws -> ProcessedRaw
 }
 
 struct ProcessedRaw: Sendable {
     let image: CGImage
     /// Shown in the export result, for example "no foreground found; background kept".
     var warning: String? = nil
-}
-
-/// The default step: resize the Raw image as it is.
-struct UnchangedRaw: RawProcessing {
-    func process(_ raw: CGImage, asset: Asset, pack: Pack) throws -> ProcessedRaw {
-        ProcessedRaw(image: raw)
-    }
 }
 
 /// A target size the Raw image is too small for; it is not written (we never upscale).
@@ -82,7 +75,7 @@ struct PackExporter: Sendable {
 
     let processing: any RawProcessing
 
-    init(processing: any RawProcessing = UnchangedRaw()) {
+    init(processing: any RawProcessing = BackgroundRemover()) {
         self.processing = processing
     }
 
@@ -116,7 +109,7 @@ struct PackExporter: Sendable {
                 result.failures.append(AssetMessage(asset: asset.name, message: error.localizedDescription))
                 continue
             }
-            writeSizes(of: raw, asset: asset, pack: pack, folder: folder, into: &result)
+            await writeSizes(of: raw, asset: asset, pack: pack, folder: folder, into: &result)
         }
         return result
     }
@@ -132,15 +125,15 @@ struct PackExporter: Sendable {
                 result.failures.append(AssetMessage(asset: asset.name, message: "No Raw image at \(rawURL.path); pick and export it first."))
                 continue
             }
-            writeSizes(of: raw, asset: asset, pack: pack, folder: folder, into: &result)
+            await writeSizes(of: raw, asset: asset, pack: pack, folder: folder, into: &result)
         }
         return result
     }
 
-    private func writeSizes(of raw: CGImage, asset: Asset, pack: Pack, folder: URL, into result: inout PackExportResult) {
+    private func writeSizes(of raw: CGImage, asset: Asset, pack: Pack, folder: URL, into result: inout PackExportResult) async {
         let processed: ProcessedRaw
         do {
-            processed = try processing.process(raw, asset: asset, pack: pack)
+            processed = try await processing.process(raw, asset: asset, pack: pack)
         } catch {
             result.failures.append(AssetMessage(asset: asset.name, message: error.localizedDescription))
             return
