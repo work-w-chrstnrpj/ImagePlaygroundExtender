@@ -8,3 +8,6 @@ xcuserdata/
 
 # Local tool settings
 .claude/settings.local.json
+
+# Agent worktrees
+.claude/worktrees/
