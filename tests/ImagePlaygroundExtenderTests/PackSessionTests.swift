@@ -91,7 +91,7 @@ private func makePack(assets: [(String, String)] = [("home", "a house"), ("gear"
         sizes: [64],
         removeBackground: false,
         assets: assets.map { Asset(name: $0.0, prompt: $0.1, sizeOverride: nil) },
-        sourceURL: URL(fileURLWithPath: "/tmp/test-pack.json")
+        id: UUID(uuidString: "00000000-0000-0000-0000-000000000004")!
     )
 }
 
@@ -232,7 +232,7 @@ struct PackSessionTests {
         let reference = URL(fileURLWithPath: "/tmp/ref.png")
         let pack = Pack(
             name: base.name, stylePrompt: base.stylePrompt, referenceImageURL: reference, sizes: base.sizes,
-            removeBackground: false, assets: base.assets, sourceURL: base.sourceURL
+            removeBackground: false, assets: base.assets, id: base.id
         )
         let fake = ScriptedGenerator()
 

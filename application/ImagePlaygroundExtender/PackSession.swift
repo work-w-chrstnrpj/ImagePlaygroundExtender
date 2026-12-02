@@ -39,7 +39,8 @@ enum AssetRunState: Equatable {
 final class PackSession {
     static let candidatesPerAsset = 4
 
-    let pack: Pack
+    /// The Pack the next Generate and Export use. Change it with `update(pack:)`.
+    private(set) var pack: Pack
     /// Run-level message, for example when the model is unavailable. Nil when there is nothing to say.
     private(set) var message: String?
     private(set) var isRunning = false
@@ -70,6 +71,25 @@ final class PackSession {
         self.generator = generator
         self.outputRoot = outputRoot
         self.exporter = exporter
+    }
+
+    /// Uses `newPack` from now on (an edit in the window). Candidates and picks are kept for every Asset whose
+    /// name and prompt are unchanged; an Asset that was renamed, re-prompted or removed loses them. Other edits
+    /// (Style prompt, sizes, background, reference image) keep all Candidates and apply to the next Generate or Export.
+    /// A run already going finishes with the Pack it started with.
+    func update(pack newPack: Pack) {
+        guard newPack != pack else { return }
+        let unchanged = Set(pack.assets.filter { old in
+            newPack.assets.contains { $0.id == old.id && $0.prompt == old.prompt }
+        }.map(\.id))
+        states = states.filter { unchanged.contains($0.key) }
+        picks = picks.filter { unchanged.contains($0.key) }
+        pack = newPack
+    }
+
+    /// Whether `asset` (from the Pack a run started with) is still in the current Pack unchanged.
+    private func isCurrent(_ asset: Asset) -> Bool {
+        pack.assets.contains { $0.id == asset.id && $0.prompt == asset.prompt }
     }
 
     func state(for asset: Asset) -> AssetRunState {
@@ -188,29 +208,37 @@ final class PackSession {
         // Clear earlier results only once the model is known to be usable, so an unavailable re-run keeps them.
         states = [:]
         picks = [:]
+        // The run keeps the Pack it started with; edits made meanwhile apply to the next run.
+        let pack = self.pack
         for asset in pack.assets {
             if Task.isCancelled {
-                states[asset.id] = .cancelled
+                setState(.cancelled, for: asset)
                 continue
             }
-            states[asset.id] = .generating
+            setState(.generating, for: asset)
             do throws(ImageGenerationError) {
                 let images = try await generator.generate(Self.request(for: asset, in: pack))
-                states[asset.id] = images.isEmpty
+                setState(images.isEmpty
                     ? .failed("The model returned no images.")
-                    : .done(images.map { Candidate(image: $0) })
+                    : .done(images.map { Candidate(image: $0) }), for: asset)
             } catch .unavailable where Task.isCancelled {
-                states[asset.id] = .cancelled
+                setState(.cancelled, for: asset)
             } catch .unavailable {
                 // The model went away: stop with one message instead of failing every Asset.
-                states[asset.id] = .pending
+                setState(.pending, for: asset)
                 message = ImageGenerationError.unavailable.localizedDescription
                 return
             } catch .cancelled {
-                states[asset.id] = .cancelled
+                setState(.cancelled, for: asset)
             } catch {
-                states[asset.id] = Task.isCancelled ? .cancelled : .failed(error.localizedDescription)
+                setState(Task.isCancelled ? .cancelled : .failed(error.localizedDescription), for: asset)
             }
         }
+    }
+
+    /// Records a run result, unless the Asset was renamed, re-prompted or removed since the run started.
+    private func setState(_ state: AssetRunState, for asset: Asset) {
+        guard isCurrent(asset) else { return }
+        states[asset.id] = state
     }
 }

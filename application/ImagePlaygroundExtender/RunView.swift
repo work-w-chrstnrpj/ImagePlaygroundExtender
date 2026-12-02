@@ -4,12 +4,14 @@ import SwiftUI
 /// Auto-pick first, Export and Re-export from `_raw/`, and the last export's result.
 struct RunView: View {
     @Bindable var session: PackSession
+    /// False while the edited Pack is invalid: Generate, Export and Re-export are disabled.
+    var packIsValid = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Button("Generate") { session.start() }
-                    .disabled(session.isRunning)
+                    .disabled(!packIsValid || session.isRunning)
                     .keyboardShortcut("g")
                 Button("Cancel") { session.cancel() }
                     .disabled(!session.isRunning)
@@ -17,10 +19,10 @@ struct RunView: View {
                 Divider().frame(height: 16)
                 Toggle("Auto-pick first", isOn: $session.autoPickFirst)
                 Button("Export") { Task { await session.export() } }
-                    .disabled(session.isRunning || session.isExporting)
+                    .disabled(!packIsValid || session.isRunning || session.isExporting)
                     .keyboardShortcut("e")
                 Button("Re-export from _raw") { Task { await session.reexport() } }
-                    .disabled(session.isExporting)
+                    .disabled(!packIsValid || session.isExporting)
                 if session.isExporting { ProgressView().controlSize(.small) }
             }
             Text("Output: \(PackExporter.folder(for: session.pack, in: session.outputRoot).path)")

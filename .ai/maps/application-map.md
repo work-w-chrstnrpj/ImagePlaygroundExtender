@@ -11,19 +11,23 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 
 ## Pages or screens
 
-- Root window content (Pack screen) → `application/ImagePlaygroundExtender/ContentView.swift`
-- Pack screen: Open Pack…, Pack settings and run, or error → `application/ImagePlaygroundExtender/PackScreen.swift`
+- Root window content (Preset library) → `application/ImagePlaygroundExtender/ContentView.swift`
+- Preset sidebar and toolbar: new, duplicate, delete, Import/Export Pack JSON… → `application/ImagePlaygroundExtender/PresetLibraryView.swift`
+- Pack editor form (fields, Assets, inline error) above the run view → `application/ImagePlaygroundExtender/PackEditorView.swift`
 - Run view: Generate, Cancel, per-Asset Candidate grid, pick, Export, Re-export, result → `application/ImagePlaygroundExtender/RunView.swift`
 
 ## State
 
-- Pack screen state (loaded Pack and its session, or error text) → `application/ImagePlaygroundExtender/PackDocumentModel.swift`
+- Preset library state (Presets, selected draft, live validation, auto-save, session) → `application/ImagePlaygroundExtender/PresetLibraryModel.swift`
+- Preset storage (one `<id>.json` per Preset, import, export) → `application/ImagePlaygroundExtender/PresetStore.swift`
 - Pack session: run, cancel, per-Asset state and Candidates, picks, export and re-export → `application/ImagePlaygroundExtender/PackSession.swift`
 
 ## Pack model and loading
 
 - Pack and Asset values → `application/ImagePlaygroundExtender/Pack.swift`
-- Pack file decoding and validation → `application/ImagePlaygroundExtender/PackLoader.swift`
+- Editable Pack (`PackDraft`, `AssetDraft`) and its JSON encoding → `application/ImagePlaygroundExtender/PackDraft.swift`
+- Pack rules for files and edits (`PackValidator`) → `application/ImagePlaygroundExtender/PackValidator.swift`
+- Pack file decoding into a draft → `application/ImagePlaygroundExtender/PackLoader.swift`
 - Validation errors and messages → `application/ImagePlaygroundExtender/PackError.swift`
 - Pack file format → `docs/pack-format.md`
 - Example Pack → `examples/cyberpunk-icons.json`
@@ -42,7 +46,7 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 
 - Scaffold tests → `tests/ImagePlaygroundExtenderTests/ScaffoldTests.swift`
 - Pack loading tests → `tests/ImagePlaygroundExtenderTests/PackLoaderTests.swift`
-- Pack screen model tests → `tests/ImagePlaygroundExtenderTests/PackDocumentModelTests.swift`
+- Preset library, store, editor and folder ownership tests → `tests/ImagePlaygroundExtenderTests/PresetLibraryTests.swift`
 - Pack session tests (scripted fake generator) → `tests/ImagePlaygroundExtenderTests/PackSessionTests.swift`
 - Pick and export tests (temp folders, PNGs read back) → `tests/ImagePlaygroundExtenderTests/PackExportTests.swift`
 - Background removal tests (real on-device Vision, injected masks) → `tests/ImagePlaygroundExtenderTests/BackgroundRemovalTests.swift`

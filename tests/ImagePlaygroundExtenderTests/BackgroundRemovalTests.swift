@@ -67,7 +67,7 @@ private func makePack(removeBackground: Bool, sizes: [Int] = [128], assets: [Str
     Pack(
         name: "icons", stylePrompt: "neon", referenceImageURL: nil, sizes: sizes, removeBackground: removeBackground,
         assets: assets.map { Asset(name: $0, prompt: "a \($0)", sizeOverride: nil) },
-        sourceURL: URL(fileURLWithPath: "/tmp/icons.json")
+        id: UUID(uuidString: "00000000-0000-0000-0000-000000000006")!
     )
 }
 

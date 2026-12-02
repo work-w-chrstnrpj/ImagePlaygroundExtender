@@ -54,14 +54,18 @@ private func makePack(
     name: String = "icons",
     sizes: [Int] = [64, 128],
     assets: [(String, [Int]?)] = [("home", nil), ("gear", nil)],
-    source: String = "/tmp/icons.json"
+    owner: UUID = packA
 ) -> Pack {
     Pack(
         name: name, stylePrompt: "neon", referenceImageURL: nil, sizes: sizes, removeBackground: false,
         assets: assets.map { Asset(name: $0.0, prompt: "a \($0.0)", sizeOverride: $0.1) },
-        sourceURL: URL(fileURLWithPath: source)
+        id: owner
     )
 }
+
+/// Two fixed Pack ids, so separate sessions of "the same Pack" share a folder and a different Pack does not.
+private let packA = UUID(uuidString: "00000000-0000-0000-0000-00000000000A")!
+private let packB = UUID(uuidString: "00000000-0000-0000-0000-00000000000B")!
 
 /// Width and height read back from the PNG file.
 private func pixelSize(of url: URL) -> (Int, Int)? {
@@ -298,21 +302,21 @@ struct PackExportTests {
         #expect(second.exportResult?.failures.map(\.asset) == ["gear"])
     }
 
-    @Test("image-playground-extender/05#AC7 exporting refuses a folder that belongs to a different Pack file")
+    @Test("image-playground-extender/05#AC7 exporting refuses a folder that belongs to a different Pack (by id since 08#AC5)")
     func refusesOtherPacksFolder() async throws {
         let root = try TempRoot()
         defer { root.remove() }
-        let mine = await ranSession(makePack(sizes: [64], source: "/tmp/a/icons.json"), CountingGenerator(), root: root.url)
+        let mine = await ranSession(makePack(sizes: [64], owner: packA), CountingGenerator(), root: root.url)
         mine.autoPickFirst = true
         await mine.export()
         let homeBefore = try Data(contentsOf: root.url.appending(path: "icons/home-64.png"))
 
-        let other = await ranSession(makePack(sizes: [64], source: "/tmp/b/icons.json"), CountingGenerator(width: 512, height: 512), root: root.url)
+        let other = await ranSession(makePack(sizes: [64], owner: packB), CountingGenerator(width: 512, height: 512), root: root.url)
         other.autoPickFirst = true
         await other.export()
         await other.reexport()
 
-        #expect(other.exportError?.contains("/tmp/a/icons.json") == true)
+        #expect(other.exportError?.contains(packA.uuidString) == true)
         #expect(other.exportResult == nil)
         #expect(try Data(contentsOf: root.url.appending(path: "icons/home-64.png")) == homeBefore)
         #expect(pixelSize(of: root.url.appending(path: "icons/_raw/home.png")).map { $0 == (1024, 1024) } == true)
@@ -399,12 +403,12 @@ struct PackExportTests {
     func refusesCaseOnlyDifferentName() async throws {
         let root = try TempRoot()
         defer { root.remove() }
-        let mine = await ranSession(makePack(name: "icons", sizes: [64], source: "/tmp/a/icons.json"), CountingGenerator(), root: root.url)
+        let mine = await ranSession(makePack(name: "icons", sizes: [64], owner: packA), CountingGenerator(), root: root.url)
         mine.autoPickFirst = true
         await mine.export()
         let homeBefore = try Data(contentsOf: root.url.appending(path: "icons/home-64.png"))
 
-        let other = await ranSession(makePack(name: "Icons", sizes: [64], source: "/tmp/b/Icons.json"), CountingGenerator(width: 512, height: 512), root: root.url)
+        let other = await ranSession(makePack(name: "Icons", sizes: [64], owner: packB), CountingGenerator(width: 512, height: 512), root: root.url)
         other.autoPickFirst = true
         await other.export()
 
@@ -412,20 +416,21 @@ struct PackExportTests {
         #expect(try Data(contentsOf: root.url.appending(path: "icons/home-64.png")) == homeBefore)
     }
 
-    @Test("image-playground-extender/05#AC7 the same Pack file reached through a symlinked path keeps its folder")
-    func samePackThroughSymlink() async throws {
+    @Test("image-playground-extender/05#AC7 a later session of the same Pack id keeps its folder, whatever the marker's letter case")
+    func samePackIdKeepsFolder() async throws {
         let root = try TempRoot()
         defer { root.remove() }
-        // /tmp is a symlink to /private/tmp on macOS.
-        let viaLink = await ranSession(makePack(sizes: [64], source: "/tmp/icons.json"), CountingGenerator(), root: root.url)
-        viaLink.autoPickFirst = true
-        await viaLink.export()
+        let first = await ranSession(makePack(sizes: [64]), CountingGenerator(), root: root.url)
+        first.autoPickFirst = true
+        await first.export()
+        let marker = root.url.appending(path: "icons/\(PackExporter.markerFileName)")
+        try Data((packA.uuidString.lowercased() + "\n").utf8).write(to: marker)
 
-        let direct = await ranSession(makePack(sizes: [64], source: "/private/tmp/icons.json"), CountingGenerator(), root: root.url)
-        direct.autoPickFirst = true
-        await direct.export()
+        let later = await ranSession(makePack(sizes: [64]), CountingGenerator(), root: root.url)
+        later.autoPickFirst = true
+        await later.export()
 
-        #expect(direct.exportError == nil)
+        #expect(later.exportError == nil)
     }
 
     @Test("image-playground-extender/05 the Raw processing step runs before resizing, never on _raw/, and one failing Asset does not stop the others")

@@ -43,7 +43,7 @@ struct PackExportResult: Sendable, Equatable {
 
 /// Why an export did not start. Nothing is written when one of these is thrown.
 enum PackExportError: Error, Equatable, LocalizedError {
-    /// The folder's marker names a different Pack file.
+    /// The folder's marker names a different Pack (another id, or a Pack file path from before ids).
     case folderOwnedByAnotherPack(folder: String, owner: String)
     /// The folder exists, is not empty and has no marker, so this app did not make it.
     case folderNotCreatedByApp(folder: String)
@@ -201,12 +201,11 @@ struct PackExporter: Sendable {
         return resized
     }
 
-    /// The Pack file path as recorded in the marker: symlinks resolved, so `/tmp/x` and `/private/tmp/x` match.
-    private static func ownerPath(of pack: Pack) -> String {
-        // Resolve through the parent folder: a file that is missing (or moved) is not resolved on its own.
-        let source = pack.sourceURL.standardizedFileURL
-        return source.deletingLastPathComponent().resolvingSymlinksInPath()
-            .appending(path: source.lastPathComponent).path
+    /// The owner as recorded in the marker: the Pack's id, so a renamed Preset keeps its folders.
+    /// Markers written before Packs had ids hold a Pack file path, which never matches an id, so such a folder
+    /// is refused like any other Pack's (delete its marker to release it).
+    private static func owner(of pack: Pack) -> String {
+        pack.id.uuidString
     }
 
     /// The owner recorded in `folder`'s marker, if any.
@@ -215,7 +214,7 @@ struct PackExporter: Sendable {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Compared without case, like the default macOS file system.
+    /// Compared without case (UUID text may be written in either case).
     private static func sameOwner(_ a: String, _ b: String) -> Bool {
         a.caseInsensitiveCompare(b) == .orderedSame
     }
@@ -224,7 +223,7 @@ struct PackExporter: Sendable {
     private func claimFolder(for pack: Pack, in root: URL) throws(PackExportError) -> URL {
         let fileManager = FileManager.default
         let folder = Self.folder(for: pack, in: root)
-        let owner = Self.ownerPath(of: pack)
+        let owner = Self.owner(of: pack)
         if let recorded = Self.recordedOwner(in: folder) {
             guard Self.sameOwner(recorded, owner) else {
                 throw .folderOwnedByAnotherPack(folder: folder.path, owner: recorded)
@@ -255,7 +254,7 @@ struct PackExporter: Sendable {
     private func existingFolder(for pack: Pack, in root: URL) throws(PackExportError) -> URL {
         let folder = Self.folder(for: pack, in: root)
         guard let recorded = Self.recordedOwner(in: folder) else { throw .notExportedYet(folder: folder.path) }
-        guard Self.sameOwner(recorded, Self.ownerPath(of: pack)) else {
+        guard Self.sameOwner(recorded, Self.owner(of: pack)) else {
             throw .folderOwnedByAnotherPack(folder: folder.path, owner: recorded)
         }
         return folder

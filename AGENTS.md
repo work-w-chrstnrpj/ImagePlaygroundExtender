@@ -10,7 +10,7 @@ Spec: `tickets/image-playground-extender/spec.md`. Decision: `docs/adr/0001-imag
 
 - Application/runtime: native SwiftUI macOS app (Swift, Xcode), current macOS only
 - Service/API: not applicable (on-device `ImagePlayground` framework; no network, no cloud generation)
-- Data store: not applicable (Pack JSON files in, PNG folders out)
+- Data store: no database; Presets are Pack JSON files in `~/Library/Application Support/ImagePlaygroundExtender/Presets/`, Pack JSON import/export, PNG folders out
 - Testing: Swift Testing or XCTest through `xcodebuild`; fake `ImageGenerating` for most tests; one opt-in real-model test
 - Deployment: none; local build for personal use
 

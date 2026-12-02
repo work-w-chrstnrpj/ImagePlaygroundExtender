@@ -21,7 +21,7 @@ One execution of manual cases (`qa/runs/*.md`) or an automated suite (recorded f
 An automated test that both passed and failed on the same code in recent runs.
 
 **Pack**:
-One JSON file describing a set of assets (style prompt, optional reference image, target sizes, background-removal flag, asset list), plus the output folder it produces.
+A set of assets (style prompt, optional reference image, target sizes, background-removal flag, asset list) with a stable id, plus the output folder it produces. Edited in the window; stored and exchanged as one Pack JSON file.
 _Avoid_: project, set, batch, manifest
 
 **Asset**:
