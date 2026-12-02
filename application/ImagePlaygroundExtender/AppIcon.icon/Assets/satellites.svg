@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="sa-b" cx="0.5" cy="0.42" r="0.62">
+      <stop offset="0" stop-color="#e7d7ff" stop-opacity="0.10"/>
+      <stop offset="0.62" stop-color="#b07cff" stop-opacity="0.22"/>
+      <stop offset="0.86" stop-color="#b07cff" stop-opacity="0.50"/>
+      <stop offset="1" stop-color="#e7d7ff" stop-opacity="0.80"/>
+    </radialGradient>
+    <radialGradient id="sa-g" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.80" stop-color="#e7d7ff" stop-opacity="0"/>
+      <stop offset="0.97" stop-color="#e7d7ff" stop-opacity="0.60"/>
+      <stop offset="1" stop-color="#e7d7ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sa-r" x1="0.12" y1="0.05" x2="0.88" y2="0.95">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="0.28" stop-color="#e7d7ff" stop-opacity="0.45"/>
+      <stop offset="0.55" stop-color="#b07cff" stop-opacity="0.18"/>
+      <stop offset="0.82" stop-color="#e7d7ff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.85"/>
+    </linearGradient>
+    <linearGradient id="sa-h" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.80"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="sa-l" x1="0.8" y1="1" x2="0.2" y2="0">
+      <stop offset="0" stop-color="#e7d7ff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#e7d7ff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <circle cx="725.0" cy="228.2" r="114" fill="url(#sa-b)"/>
+  <circle cx="725.0" cy="228.2" r="114" fill="url(#sa-g)"/>
+  <circle cx="725.0" cy="228.2" r="112.6" fill="none" stroke="url(#sa-r)" stroke-width="3.0"/>
+  <path d="M 625.4 191.9 A 106.0 106.0 0 0 1 764.7 129.9" fill="none" stroke="url(#sa-h)" stroke-width="5.7" stroke-linecap="round"/>
+  <path d="M 825.9 260.9 A 106.0 106.0 0 0 1 774.8 321.8" fill="none" stroke="url(#sa-l)" stroke-width="4.0" stroke-linecap="round"/>
+  <ellipse cx="677.1" cy="165.5" rx="11.4" ry="6.3" transform="rotate(-38 677.1 165.5)" fill="#ffffff" fill-opacity="0.85"/>
+
+  <defs>
+    <radialGradient id="sb-b" cx="0.5" cy="0.42" r="0.62">
+      <stop offset="0" stop-color="#c8f0ff" stop-opacity="0.10"/>
+      <stop offset="0.62" stop-color="#48d0ff" stop-opacity="0.22"/>
+      <stop offset="0.86" stop-color="#48d0ff" stop-opacity="0.50"/>
+      <stop offset="1" stop-color="#c8f0ff" stop-opacity="0.80"/>
+    </radialGradient>
+    <radialGradient id="sb-g" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.80" stop-color="#c8f0ff" stop-opacity="0"/>
+      <stop offset="0.97" stop-color="#c8f0ff" stop-opacity="0.60"/>
+      <stop offset="1" stop-color="#c8f0ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sb-r" x1="0.12" y1="0.05" x2="0.88" y2="0.95">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="0.28" stop-color="#c8f0ff" stop-opacity="0.45"/>
+      <stop offset="0.55" stop-color="#48d0ff" stop-opacity="0.18"/>
+      <stop offset="0.82" stop-color="#c8f0ff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.85"/>
+    </linearGradient>
+    <linearGradient id="sb-h" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.80"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="sb-l" x1="0.8" y1="1" x2="0.2" y2="0">
+      <stop offset="0" stop-color="#c8f0ff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#c8f0ff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <circle cx="825.4" cy="649.2" r="99" fill="url(#sb-b)"/>
+  <circle cx="825.4" cy="649.2" r="99" fill="url(#sb-g)"/>
+  <circle cx="825.4" cy="649.2" r="97.8" fill="none" stroke="url(#sb-r)" stroke-width="3.0"/>
+  <path d="M 738.9 617.7 A 92.1 92.1 0 0 1 859.9 563.9" fill="none" stroke="url(#sb-h)" stroke-width="5.0" stroke-linecap="round"/>
+  <path d="M 913.0 677.7 A 92.1 92.1 0 0 1 868.7 730.5" fill="none" stroke="url(#sb-l)" stroke-width="3.5" stroke-linecap="round"/>
+  <ellipse cx="783.9" cy="594.8" rx="9.9" ry="5.4" transform="rotate(-38 783.9 594.8)" fill="#ffffff" fill-opacity="0.85"/>
+
+  <defs>
+    <radialGradient id="sc-b" cx="0.5" cy="0.42" r="0.62">
+      <stop offset="0" stop-color="#ffd7ef" stop-opacity="0.10"/>
+      <stop offset="0.62" stop-color="#ff7ccc" stop-opacity="0.22"/>
+      <stop offset="0.86" stop-color="#ff7ccc" stop-opacity="0.50"/>
+      <stop offset="1" stop-color="#ffd7ef" stop-opacity="0.80"/>
+    </radialGradient>
+    <radialGradient id="sc-g" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.80" stop-color="#ffd7ef" stop-opacity="0"/>
+      <stop offset="0.97" stop-color="#ffd7ef" stop-opacity="0.60"/>
+      <stop offset="1" stop-color="#ffd7ef" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sc-r" x1="0.12" y1="0.05" x2="0.88" y2="0.95">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="0.28" stop-color="#ffd7ef" stop-opacity="0.45"/>
+      <stop offset="0.55" stop-color="#ff7ccc" stop-opacity="0.18"/>
+      <stop offset="0.82" stop-color="#ffd7ef" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.85"/>
+    </linearGradient>
+    <linearGradient id="sc-h" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.80"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="sc-l" x1="0.8" y1="1" x2="0.2" y2="0">
+      <stop offset="0" stop-color="#ffd7ef" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffd7ef" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <circle cx="276.8" cy="801.8" r="108" fill="url(#sc-b)"/>
+  <circle cx="276.8" cy="801.8" r="108" fill="url(#sc-g)"/>
+  <circle cx="276.8" cy="801.8" r="106.7" fill="none" stroke="url(#sc-r)" stroke-width="3.0"/>
+  <path d="M 182.4 767.5 A 100.4 100.4 0 0 1 314.4 708.7" fill="none" stroke="url(#sc-h)" stroke-width="5.4" stroke-linecap="round"/>
+  <path d="M 372.3 832.9 A 100.4 100.4 0 0 1 324.0 890.5" fill="none" stroke="url(#sc-l)" stroke-width="3.8" stroke-linecap="round"/>
+  <ellipse cx="231.5" cy="742.4" rx="10.8" ry="5.9" transform="rotate(-38 231.5 742.4)" fill="#ffffff" fill-opacity="0.85"/>
+
+  <defs>
+    <radialGradient id="sd-b" cx="0.5" cy="0.42" r="0.62">
+      <stop offset="0" stop-color="#ffe9d3" stop-opacity="0.10"/>
+      <stop offset="0.62" stop-color="#ffb86e" stop-opacity="0.22"/>
+      <stop offset="0.86" stop-color="#ffb86e" stop-opacity="0.50"/>
+      <stop offset="1" stop-color="#ffe9d3" stop-opacity="0.80"/>
+    </radialGradient>
+    <radialGradient id="sd-g" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.80" stop-color="#ffe9d3" stop-opacity="0"/>
+      <stop offset="0.97" stop-color="#ffe9d3" stop-opacity="0.60"/>
+      <stop offset="1" stop-color="#ffe9d3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sd-r" x1="0.12" y1="0.05" x2="0.88" y2="0.95">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="0.28" stop-color="#ffe9d3" stop-opacity="0.45"/>
+      <stop offset="0.55" stop-color="#ffb86e" stop-opacity="0.18"/>
+      <stop offset="0.82" stop-color="#ffe9d3" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.85"/>
+    </linearGradient>
+    <linearGradient id="sd-h" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.80"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="sd-l" x1="0.8" y1="1" x2="0.2" y2="0">
+      <stop offset="0" stop-color="#ffe9d3" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffe9d3" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <circle cx="187.6" cy="378.7" r="88" fill="url(#sd-b)"/>
+  <circle cx="187.6" cy="378.7" r="88" fill="url(#sd-g)"/>
+  <circle cx="187.6" cy="378.7" r="86.9" fill="none" stroke="url(#sd-r)" stroke-width="3.0"/>
+  <path d="M 110.7 350.7 A 81.8 81.8 0 0 1 218.2 302.8" fill="none" stroke="url(#sd-h)" stroke-width="4.4" stroke-linecap="round"/>
+  <path d="M 265.4 404.0 A 81.8 81.8 0 0 1 226.0 450.9" fill="none" stroke="url(#sd-l)" stroke-width="3.1" stroke-linecap="round"/>
+  <ellipse cx="150.6" cy="330.3" rx="8.8" ry="4.8" transform="rotate(-38 150.6 330.3)" fill="#ffffff" fill-opacity="0.85"/>
+</svg>
