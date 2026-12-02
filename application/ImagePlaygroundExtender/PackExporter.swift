@@ -1,0 +1,213 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+
+/// A step applied to the Raw image before it is resized (ticket 06: background removal).
+/// It never changes the file in `_raw/`, so it can be switched on later and re-exported without generating.
+protocol RawProcessing: Sendable {
+    /// Returns the image to resize, with an optional warning for this Asset. Throwing fails this Asset only.
+    func process(_ raw: CGImage, asset: Asset, pack: Pack) throws -> ProcessedRaw
+}
+
+struct ProcessedRaw: Sendable {
+    let image: CGImage
+    /// Shown in the export result, for example "no foreground found; background kept".
+    var warning: String? = nil
+}
+
+/// The default step: resize the Raw image as it is.
+struct UnchangedRaw: RawProcessing {
+    func process(_ raw: CGImage, asset: Asset, pack: Pack) throws -> ProcessedRaw {
+        ProcessedRaw(image: raw)
+    }
+}
+
+/// A target size the Raw image is too small for; it is not written (we never upscale).
+struct OversizeFlag: Sendable, Equatable {
+    let asset: String
+    let size: Int
+    let rawWidth: Int
+    let rawHeight: Int
+}
+
+/// A message about one Asset: a warning, or why it failed.
+struct AssetMessage: Sendable, Equatable {
+    let asset: String
+    let message: String
+}
+
+/// What one export did. One Asset failing does not stop the others.
+struct PackExportResult: Sendable, Equatable {
+    /// `<root>/<pack name>/`.
+    let folder: URL
+    var written: [URL] = []
+    var oversize: [OversizeFlag] = []
+    var warnings: [AssetMessage] = []
+    var failures: [AssetMessage] = []
+    /// Assets with no picked Candidate (export only).
+    var skipped: [String] = []
+}
+
+/// Why an export did not start. Nothing is written when one of these is thrown.
+enum PackExportError: Error, Equatable, LocalizedError {
+    /// The folder's marker names a different Pack file.
+    case folderOwnedByAnotherPack(folder: String, owner: String)
+    /// The folder exists, is not empty and has no marker, so this app did not make it.
+    case folderNotCreatedByApp(folder: String)
+    case cannotPrepareFolder(folder: String, reason: String)
+
+    var errorDescription: String? {
+        switch self {
+        case .folderOwnedByAnotherPack(let folder, let owner):
+            "Not exported: \(folder) belongs to another Pack (\(owner)). Rename this Pack or move that folder."
+        case .folderNotCreatedByApp(let folder):
+            "Not exported: \(folder) already exists with files this app did not write. Rename this Pack or move that folder."
+        case .cannotPrepareFolder(let folder, let reason):
+            "Not exported: could not prepare \(folder): \(reason)"
+        }
+    }
+}
+
+/// Writes a Pack's picked Raw images and their resized PNGs. Layout (docs/pack-format.md "Output layout"):
+/// `<root>/<pack>/_raw/<asset>.png`, `<root>/<pack>/<asset>-<size>.png`, and the marker `<root>/<pack>/.pack-source`.
+/// Not tied to the main actor; file work runs on the caller's background task.
+struct PackExporter: Sendable {
+    static let rawFolderName = "_raw"
+    static let markerFileName = ".pack-source"
+
+    static var defaultOutputRoot: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appending(path: "Pictures/ImagePlaygroundExtender", directoryHint: .isDirectory)
+    }
+
+    let processing: any RawProcessing
+
+    init(processing: any RawProcessing = UnchangedRaw()) {
+        self.processing = processing
+    }
+
+    static func folder(for pack: Pack, in root: URL) -> URL {
+        root.appending(path: pack.name, directoryHint: .isDirectory)
+    }
+
+    static func rawURL(for asset: Asset, in folder: URL) -> URL {
+        folder.appending(path: rawFolderName, directoryHint: .isDirectory).appending(path: "\(asset.name).png")
+    }
+
+    static func sizedURL(for asset: Asset, size: Int, in folder: URL) -> URL {
+        folder.appending(path: "\(asset.name)-\(size).png")
+    }
+
+    /// Saves each picked Raw image to `_raw/`, then writes it at every target size of its Asset.
+    /// `raws` maps Asset id to the picked Candidate's image; Assets without one are skipped.
+    func export(_ pack: Pack, raws: [Asset.ID: CGImage], to root: URL) async throws(PackExportError) -> PackExportResult {
+        let folder = try claimFolder(for: pack, in: root)
+        var result = PackExportResult(folder: folder)
+        for asset in pack.assets {
+            guard let raw = raws[asset.id] else {
+                result.skipped.append(asset.name)
+                continue
+            }
+            let rawURL = Self.rawURL(for: asset, in: folder)
+            do {
+                try PNGWriter.write(raw, to: rawURL)
+                result.written.append(rawURL)
+            } catch {
+                result.failures.append(AssetMessage(asset: asset.name, message: error.localizedDescription))
+                continue
+            }
+            writeSizes(of: raw, asset: asset, pack: pack, folder: folder, into: &result)
+        }
+        return result
+    }
+
+    /// Writes every target size again from the Raw images in `_raw/`, using `pack`'s current sizes. Never generates.
+    func reexport(_ pack: Pack, from root: URL) async throws(PackExportError) -> PackExportResult {
+        let folder = try claimFolder(for: pack, in: root)
+        var result = PackExportResult(folder: folder)
+        for asset in pack.assets {
+            let rawURL = Self.rawURL(for: asset, in: folder)
+            guard let source = CGImageSourceCreateWithURL(rawURL as CFURL, nil),
+                  let raw = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+                result.failures.append(AssetMessage(asset: asset.name, message: "No Raw image at \(rawURL.path); pick and export it first."))
+                continue
+            }
+            writeSizes(of: raw, asset: asset, pack: pack, folder: folder, into: &result)
+        }
+        return result
+    }
+
+    private func writeSizes(of raw: CGImage, asset: Asset, pack: Pack, folder: URL, into result: inout PackExportResult) {
+        let processed: ProcessedRaw
+        do {
+            processed = try processing.process(raw, asset: asset, pack: pack)
+        } catch {
+            result.failures.append(AssetMessage(asset: asset.name, message: error.localizedDescription))
+            return
+        }
+        if let warning = processed.warning {
+            result.warnings.append(AssetMessage(asset: asset.name, message: warning))
+        }
+        let image = processed.image
+        for size in pack.targetSizes(for: asset) {
+            guard size <= min(image.width, image.height) else {
+                result.oversize.append(OversizeFlag(asset: asset.name, size: size, rawWidth: image.width, rawHeight: image.height))
+                continue
+            }
+            let url = Self.sizedURL(for: asset, size: size, in: folder)
+            do {
+                try PNGWriter.write(try Self.squareResize(image, to: size), to: url)
+                result.written.append(url)
+            } catch {
+                result.failures.append(AssetMessage(asset: asset.name, message: error.localizedDescription))
+            }
+        }
+    }
+
+    /// Centre-crops to the largest square (aspect fill), then downscales to `size` x `size` with high-quality interpolation.
+    static func squareResize(_ image: CGImage, to size: Int) throws -> CGImage {
+        struct ResizeError: Error, LocalizedError {
+            let size: Int
+            var errorDescription: String? { "Could not resize the image to \(size)px." }
+        }
+        let side = min(image.width, image.height)
+        let crop = CGRect(x: (image.width - side) / 2, y: (image.height - side) / 2, width: side, height: side)
+        let hasAlpha = ![.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo)
+        guard let square = image.cropping(to: crop),
+              let context = CGContext(
+                  data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                  bitmapInfo: (hasAlpha ? CGImageAlphaInfo.premultipliedLast : .noneSkipLast).rawValue
+              ) else { throw ResizeError(size: size) }
+        context.interpolationQuality = .high
+        context.draw(square, in: CGRect(x: 0, y: 0, width: size, height: size))
+        guard let resized = context.makeImage() else { throw ResizeError(size: size) }
+        return resized
+    }
+
+    /// Makes sure `<root>/<pack>/` is this Pack's folder (AC7), creating it and its marker when new.
+    private func claimFolder(for pack: Pack, in root: URL) throws(PackExportError) -> URL {
+        let fileManager = FileManager.default
+        let folder = Self.folder(for: pack, in: root)
+        let marker = folder.appending(path: Self.markerFileName)
+        let owner = pack.sourceURL.standardizedFileURL.path
+        if let recorded = try? String(contentsOf: marker, encoding: .utf8) {
+            let recordedOwner = recorded.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard recordedOwner == owner else {
+                throw .folderOwnedByAnotherPack(folder: folder.path, owner: recordedOwner)
+            }
+            return folder
+        }
+        if let contents = try? fileManager.contentsOfDirectory(atPath: folder.path),
+           contents.contains(where: { $0 != ".DS_Store" }) {
+            throw .folderNotCreatedByApp(folder: folder.path)
+        }
+        do {
+            try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data((owner + "\n").utf8).write(to: marker, options: .atomic)
+        } catch {
+            throw .cannotPrepareFolder(folder: folder.path, reason: error.localizedDescription)
+        }
+        return folder
+    }
+}

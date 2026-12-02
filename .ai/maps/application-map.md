@@ -13,12 +13,12 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 
 - Root window content (Pack screen) → `application/ImagePlaygroundExtender/ContentView.swift`
 - Pack screen: Open Pack…, Pack settings and run, or error → `application/ImagePlaygroundExtender/PackScreen.swift`
-- Run view: Generate, Cancel, per-Asset Candidate grid → `application/ImagePlaygroundExtender/RunView.swift`
+- Run view: Generate, Cancel, per-Asset Candidate grid, pick, Export, Re-export, result → `application/ImagePlaygroundExtender/RunView.swift`
 
 ## State
 
 - Pack screen state (loaded Pack and its session, or error text) → `application/ImagePlaygroundExtender/PackDocumentModel.swift`
-- Pack session: run, cancel, per-Asset state and Candidates → `application/ImagePlaygroundExtender/PackSession.swift`
+- Pack session: run, cancel, per-Asset state and Candidates, picks, export and re-export → `application/ImagePlaygroundExtender/PackSession.swift`
 
 ## Pack model and loading
 
@@ -32,6 +32,7 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 
 - `ImageGenerating` protocol, request and error types → `application/ImagePlaygroundExtender/ImageGenerating.swift`
 - Real adapter on `ImageCreator` (only app file importing `ImagePlayground`; builds concepts) → `application/ImagePlaygroundExtender/ImageCreatorGenerator.swift`
+- Pack exporter (output folder, `_raw/`, resizing, oversize flags, `RawProcessing` hook) → `application/ImagePlaygroundExtender/PackExporter.swift`
 - PNG writer → `application/ImagePlaygroundExtender/PNGWriter.swift`
 - Walking skeleton model (ticket 02) → `application/ImagePlaygroundExtender/WalkingSkeletonModel.swift`
 - Walking skeleton view (not in the window since ticket 04) → `application/ImagePlaygroundExtender/WalkingSkeletonView.swift`
@@ -42,6 +43,7 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 - Pack loading tests → `tests/ImagePlaygroundExtenderTests/PackLoaderTests.swift`
 - Pack screen model tests → `tests/ImagePlaygroundExtenderTests/PackDocumentModelTests.swift`
 - Pack session tests (scripted fake generator) → `tests/ImagePlaygroundExtenderTests/PackSessionTests.swift`
+- Pick and export tests (temp folders, PNGs read back) → `tests/ImagePlaygroundExtenderTests/PackExportTests.swift`
 - Walking skeleton and PNG writer tests (fake generator) → `tests/ImagePlaygroundExtenderTests/WalkingSkeletonTests.swift`
 - Adapter error mapping and opt-in real-model test → `tests/ImagePlaygroundExtenderTests/ImageCreatorGeneratorTests.swift`
 
