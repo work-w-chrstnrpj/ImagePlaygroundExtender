@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Open a Pack file and see its settings and Assets, or the validation error.
+/// Open a Pack file, see its settings, and run it (Candidates per Asset), or see the validation error.
 struct PackScreen: View {
     let model: PackDocumentModel
     @State private var isImporting = false
@@ -15,8 +15,9 @@ struct PackScreen: View {
                 Label(errorMessage, systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.red)
                     .textSelection(.enabled)
-            } else if let pack = model.pack {
-                PackSummary(pack: pack)
+            } else if let session = model.session {
+                PackSummary(pack: session.pack)
+                RunView(session: session)
             } else {
                 Text("Open a Pack JSON file to see its Assets.")
                     .foregroundStyle(.secondary)
@@ -43,20 +44,11 @@ private struct PackSummary: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(pack.name).font(.title2.bold())
+            LabeledContent("Assets", value: "\(pack.assets.count)")
             LabeledContent("Style prompt", value: pack.stylePrompt)
             LabeledContent("Sizes", value: sizesText(pack.sizes))
             LabeledContent("Remove background", value: pack.removeBackground ? "On" : "Off")
             LabeledContent("Reference image", value: pack.referenceImageURL?.lastPathComponent ?? "None")
-
-            List(pack.assets) { asset in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(asset.name).font(.headline)
-                    Text(asset.prompt).foregroundStyle(.secondary)
-                    Text(sizesText(pack.targetSizes(for: asset)) + (asset.sizeOverride == nil ? "" : " (override)"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
         }
     }
 

@@ -6,6 +6,15 @@ import ImagePlayground
 /// The only file that imports `ImagePlayground`, so the 27.0 deprecation stays here (ADR-0001).
 struct ImageCreatorGenerator: ImageGenerating {
 
+    /// Constructing `ImageCreator` is the availability check: it throws `notSupported`/`unavailable` otherwise.
+    func checkAvailability() async throws(ImageGenerationError) {
+        do {
+            _ = try await ImageCreator()
+        } catch {
+            throw Self.map(error)
+        }
+    }
+
     func generate(_ request: GenerationRequest) async throws(ImageGenerationError) -> [CGImage] {
         do {
             let creator = try await ImageCreator()

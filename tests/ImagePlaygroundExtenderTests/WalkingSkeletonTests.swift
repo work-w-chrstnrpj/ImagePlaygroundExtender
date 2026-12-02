@@ -18,6 +18,8 @@ private final class FakeGenerator: ImageGenerating, @unchecked Sendable {
         lock.withLock { recorded }
     }
 
+    func checkAvailability() async throws(ImageGenerationError) {}
+
     func generate(_ request: GenerationRequest) async throws(ImageGenerationError) -> [CGImage] {
         lock.withLock { recorded.append(request) }
         return try result.get()
