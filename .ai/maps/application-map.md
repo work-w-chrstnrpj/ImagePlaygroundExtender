@@ -11,11 +11,26 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 
 ## Pages or screens
 
-- Root window content (empty until ticket 02) → `application/ImagePlaygroundExtender/ContentView.swift`
+- Root window content (hosts the Pack screen) → `application/ImagePlaygroundExtender/ContentView.swift`
+- Pack screen: Open Pack…, Assets list or error → `application/ImagePlaygroundExtender/PackScreen.swift`
+
+## State
+
+- Pack screen state (loaded Pack or error text) → `application/ImagePlaygroundExtender/PackDocumentModel.swift`
+
+## Pack model and loading
+
+- Pack and Asset values → `application/ImagePlaygroundExtender/Pack.swift`
+- Pack file decoding and validation → `application/ImagePlaygroundExtender/PackLoader.swift`
+- Validation errors and messages → `application/ImagePlaygroundExtender/PackError.swift`
+- Pack file format → `docs/pack-format.md`
+- Example Pack → `examples/cyberpunk-icons.json`
 
 ## Client tests
 
 - Scaffold tests → `tests/ImagePlaygroundExtenderTests/ScaffoldTests.swift`
+- Pack loading tests → `tests/ImagePlaygroundExtenderTests/PackLoaderTests.swift`
+- Pack screen model tests → `tests/ImagePlaygroundExtenderTests/PackDocumentModelTests.swift`
 
 ## Related
 
