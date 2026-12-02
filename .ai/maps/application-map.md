@@ -11,12 +11,14 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 
 ## Pages or screens
 
-- Root window content (Pack screen plus walking-skeleton button) → `application/ImagePlaygroundExtender/ContentView.swift`
-- Pack screen: Open Pack…, Assets list or error → `application/ImagePlaygroundExtender/PackScreen.swift`
+- Root window content (Pack screen) → `application/ImagePlaygroundExtender/ContentView.swift`
+- Pack screen: Open Pack…, Pack settings and run, or error → `application/ImagePlaygroundExtender/PackScreen.swift`
+- Run view: Generate, Cancel, per-Asset Candidate grid → `application/ImagePlaygroundExtender/RunView.swift`
 
 ## State
 
-- Pack screen state (loaded Pack or error text) → `application/ImagePlaygroundExtender/PackDocumentModel.swift`
+- Pack screen state (loaded Pack and its session, or error text) → `application/ImagePlaygroundExtender/PackDocumentModel.swift`
+- Pack session: run, cancel, per-Asset state and Candidates → `application/ImagePlaygroundExtender/PackSession.swift`
 
 ## Pack model and loading
 
@@ -32,13 +34,14 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 - Real adapter on `ImageCreator` (only `ImagePlayground` import) → `application/ImagePlaygroundExtender/ImageCreatorGenerator.swift`
 - PNG writer → `application/ImagePlaygroundExtender/PNGWriter.swift`
 - Walking skeleton model (ticket 02) → `application/ImagePlaygroundExtender/WalkingSkeletonModel.swift`
-- Walking skeleton view, "Generate test image" button → `application/ImagePlaygroundExtender/WalkingSkeletonView.swift`
+- Walking skeleton view (not in the window since ticket 04) → `application/ImagePlaygroundExtender/WalkingSkeletonView.swift`
 
 ## Client tests
 
 - Scaffold tests → `tests/ImagePlaygroundExtenderTests/ScaffoldTests.swift`
 - Pack loading tests → `tests/ImagePlaygroundExtenderTests/PackLoaderTests.swift`
 - Pack screen model tests → `tests/ImagePlaygroundExtenderTests/PackDocumentModelTests.swift`
+- Pack session tests (scripted fake generator) → `tests/ImagePlaygroundExtenderTests/PackSessionTests.swift`
 - Walking skeleton and PNG writer tests (fake generator) → `tests/ImagePlaygroundExtenderTests/WalkingSkeletonTests.swift`
 - Adapter error mapping and opt-in real-model test → `tests/ImagePlaygroundExtenderTests/ImageCreatorGeneratorTests.swift`
 
