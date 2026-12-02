@@ -32,8 +32,8 @@ enum AssetRunState: Equatable {
     }
 }
 
-/// Runs a Pack: generates Candidates for every Asset through any `ImageGenerating`.
-/// The "Pack session" test seam from the spec; ticket 05 adds picking and export here.
+/// Runs a Pack: generates Candidates for every Asset through any `ImageGenerating`, keeps the pick per Asset,
+/// and exports through `PackExporter`. The "Pack session" test seam from the spec.
 @MainActor
 @Observable
 final class PackSession {
@@ -44,13 +44,32 @@ final class PackSession {
     private(set) var message: String?
     private(set) var isRunning = false
     private var states: [Asset.ID: AssetRunState] = [:]
+    private var picks: [Asset.ID: Candidate.ID] = [:]
+
+    /// Export the first Candidate of every Asset the owner did not pick.
+    var autoPickFirst = false
+    /// Exports go to `<outputRoot>/<pack name>/`.
+    var outputRoot: URL
+    private(set) var isExporting = false
+    /// What the last export or re-export wrote; nil before one, or when it could not start.
+    private(set) var exportResult: PackExportResult?
+    /// Why the last export or re-export did not start; nil when it ran.
+    private(set) var exportError: String?
 
     private let generator: any ImageGenerating
+    private let exporter: PackExporter
     private var runTask: Task<Void, Never>?
 
-    init(pack: Pack, generator: any ImageGenerating) {
+    init(
+        pack: Pack,
+        generator: any ImageGenerating,
+        outputRoot: URL = PackExporter.defaultOutputRoot,
+        exporter: PackExporter = PackExporter()
+    ) {
         self.pack = pack
         self.generator = generator
+        self.outputRoot = outputRoot
+        self.exporter = exporter
     }
 
     func state(for asset: Asset) -> AssetRunState {
@@ -59,6 +78,63 @@ final class PackSession {
 
     func candidates(for asset: Asset) -> [Candidate] {
         state(for: asset).candidates
+    }
+
+    /// Chooses `candidate` for `asset`. Ignored if it is not one of that Asset's Candidates.
+    func pick(_ candidate: Candidate, for asset: Asset) {
+        guard candidates(for: asset).contains(candidate) else { return }
+        picks[asset.id] = candidate.id
+    }
+
+    /// The Candidate the owner picked for `asset`, if any.
+    func selectedCandidate(for asset: Asset) -> Candidate? {
+        guard let id = picks[asset.id] else { return nil }
+        return candidates(for: asset).first { $0.id == id }
+    }
+
+    /// What export will use for `asset`: the pick, else the first Candidate when `autoPickFirst` is on.
+    func candidateToExport(for asset: Asset) -> Candidate? {
+        selectedCandidate(for: asset) ?? (autoPickFirst ? candidates(for: asset).first : nil)
+    }
+
+    /// Saves each Asset's Candidate to export as its Raw image and writes every target size.
+    func export() async {
+        let raws = pack.assets.reduce(into: [Asset.ID: CGImage]()) { raws, asset in
+            raws[asset.id] = candidateToExport(for: asset)?.image
+        }
+        guard !raws.isEmpty else {
+            exportResult = nil
+            exportError = "Nothing to export: pick a Candidate or turn on Auto-pick first."
+            return
+        }
+        await exportFiles { [exporter, pack, outputRoot] () async throws(PackExportError) in
+            try await exporter.export(pack, raws: raws, to: outputRoot)
+        }
+    }
+
+    /// Writes every target size again from `_raw/`, using this Pack's current sizes. Never generates.
+    func reexport() async {
+        await exportFiles { [exporter, pack, outputRoot] () async throws(PackExportError) in
+            try await exporter.reexport(pack, from: outputRoot)
+        }
+    }
+
+    private func exportFiles(_ work: @escaping @Sendable () async throws(PackExportError) -> PackExportResult) async {
+        guard !isExporting else { return }
+        isExporting = true
+        defer { isExporting = false }
+        // A detached task keeps the file work off the main actor.
+        let outcome = await Task.detached { () async -> Result<PackExportResult, PackExportError> in
+            do throws(PackExportError) { return .success(try await work()) } catch { return .failure(error) }
+        }.value
+        switch outcome {
+        case .success(let result):
+            exportResult = result
+            exportError = nil
+        case .failure(let error):
+            exportResult = nil
+            exportError = error.localizedDescription
+        }
     }
 
     /// The request for one Asset: text concepts are the Style prompt then the Asset prompt,
@@ -111,6 +187,7 @@ final class PackSession {
         }
         // Clear earlier results only once the model is known to be usable, so an unavailable re-run keeps them.
         states = [:]
+        picks = [:]
         for asset in pack.assets {
             if Task.isCancelled {
                 states[asset.id] = .cancelled
