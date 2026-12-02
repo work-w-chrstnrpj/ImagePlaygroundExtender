@@ -4,6 +4,10 @@ import Foundation
 /// The one seam for image generation (ADR-0001). App code and tests depend only on this;
 /// the real model lives behind `ImageCreatorGenerator`.
 protocol ImageGenerating: Sendable {
+    /// Returns when the model can be used; throws `.unavailable` (or another error) when it cannot.
+    /// Called once before a run so an unavailable model gives a message instead of a run.
+    func checkAvailability() async throws(ImageGenerationError)
+
     /// Generates up to `request.count` images. Throws only `ImageGenerationError`.
     func generate(_ request: GenerationRequest) async throws(ImageGenerationError) -> [CGImage]
 }

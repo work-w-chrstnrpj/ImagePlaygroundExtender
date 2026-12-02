@@ -35,6 +35,21 @@ struct PackDocumentModelTests {
         #expect(model.errorMessage == "stylePrompt is missing or empty")
     }
 
+    @Test("image-playground-extender/04#AC6 loading a Pack gives the screen a run session for that Pack; an invalid file clears it")
+    func loadCreatesSession() throws {
+        let fixture = try PackFixture()
+        let good = try fixture.write(#"{ "stylePrompt": "s", "sizes": [64], "assets": [ { "name": "a", "prompt": "b" } ] }"#, named: "good.json")
+        let bad = try fixture.write(#"{ "sizes": [64] }"#, named: "bad.json")
+        let model = PackDocumentModel()
+
+        model.load(url: good)
+        #expect(model.session?.pack == model.pack)
+        #expect(model.session?.isRunning == false)
+
+        model.load(url: bad)
+        #expect(model.session == nil)
+    }
+
     // Smoke test only: proves the view constructs in each state. The rendered list is a manual check.
     @Test("image-playground-extender/03#AC6 smoke: the Pack screen view constructs in each state")
     func viewBuilds() throws {
