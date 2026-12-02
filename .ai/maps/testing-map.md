@@ -11,6 +11,7 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 - Pack decoding and validation, `image-playground-extender/03#AC1-5` → `tests/ImagePlaygroundExtenderTests/PackLoaderTests.swift`
 - Pack screen model, `image-playground-extender/03#AC6` and `04#AC6` → `tests/ImagePlaygroundExtenderTests/PackDocumentModelTests.swift`
 - Pack session against a scripted fake (failure, unavailable, cancel gate), `image-playground-extender/04#AC1-6` → `tests/ImagePlaygroundExtenderTests/PackSessionTests.swift`
+- Pick and export into temp folders, PNG sizes and colours read back from files, re-export with a counting fake, `image-playground-extender/05#AC1-7` → `tests/ImagePlaygroundExtenderTests/PackExportTests.swift`
 
 - Walking skeleton, PNG writer, unavailable error via a fake `ImageGenerating` (`image-playground-extender/02#ACn`) → `tests/ImagePlaygroundExtenderTests/WalkingSkeletonTests.swift`
 - `ImageCreator` error mapping → `tests/ImagePlaygroundExtenderTests/ImageCreatorGeneratorTests.swift`

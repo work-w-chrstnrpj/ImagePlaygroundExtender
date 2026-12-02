@@ -51,3 +51,27 @@ Loading stops at the first problem. Field paths use `assets[2].sizes[0]` style (
 - `sizes[0] must be a positive integer` (wrong JSON type; similar for other fields, e.g. `stylePrompt must be text`)
 - `referenceImage not found: /absolute/path`
 - `The Pack file is not valid JSON`, `The Pack file could not be read: <path>`
+
+## Output layout
+
+Export writes into `<output root>/<name>/`. The output root defaults to `~/Pictures/ImagePlaygroundExtender/`. Code: `application/ImagePlaygroundExtender/PackExporter.swift`.
+
+```text
+~/Pictures/ImagePlaygroundExtender/cyberpunk-icons/
+  .pack-source        the Pack file's path; marks the folder as this Pack's
+  _raw/home.png       the Raw image (the picked Candidate, full size, untouched)
+  _raw/favicon.png
+  home-64.png         <asset>-<size>.png, one per target size
+  home-128.png
+  home-256.png
+  favicon-16.png      per-Asset sizes replace the Pack sizes for that Asset only
+  favicon-32.png
+```
+
+- **File names:** always `<asset>-<size>.png`, even with one size, so names never change when sizes are added.
+- **Resizing:** the Raw image is centre-cropped to its largest square (aspect fill), then downscaled with high-quality interpolation to exactly `size` x `size` pixels.
+- **Never upscaled:** a size larger than the Raw image's shorter side is not written. The export result flags it.
+- **Picking:** each Asset exports the Candidate the owner clicked. With "Auto-pick first" on, Assets without a pick export their first Candidate. Assets without either are skipped and listed.
+- **Re-export from `_raw`:** writes every size again from `_raw/<asset>.png` using the Pack's current sizes (edit the file, open it again, press "Re-export from _raw"). It never generates. An Asset with no Raw image is reported and the others still export. Files for sizes that were removed from the Pack are not deleted.
+- **Another Pack's folder is never overwritten:** export refuses a folder whose `.pack-source` names a different Pack file, and an existing non-empty folder with no `.pack-source` (only `.DS_Store` is ignored). Nothing is written and the error names the folder. Rename the Pack (`name`) or move the folder.
+- **Errors:** one Asset failing (write, read or processing) is reported for that Asset and does not stop the others.
