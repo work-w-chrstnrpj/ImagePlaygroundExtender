@@ -11,6 +11,13 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 - Pack decoding and validation, `image-playground-extender/03#AC1-5` → `tests/ImagePlaygroundExtenderTests/PackLoaderTests.swift`
 - Pack screen model, `image-playground-extender/03#AC6` → `tests/ImagePlaygroundExtenderTests/PackDocumentModelTests.swift`
 
+- Walking skeleton, PNG writer, unavailable error via a fake `ImageGenerating` (`image-playground-extender/02#ACn`) → `tests/ImagePlaygroundExtenderTests/WalkingSkeletonTests.swift`
+- `ImageCreator` error mapping → `tests/ImagePlaygroundExtenderTests/ImageCreatorGeneratorTests.swift`
+
+## Integration (opt-in)
+
+- Real-model test, runs only with `TEST_RUNNER_IPE_REAL_MODEL=1` → `tests/ImagePlaygroundExtenderTests/ImageCreatorGeneratorTests.swift`
+
 ## Fixtures and setup
 
 - Pack fixtures are inline JSON written to a temp folder by `PackFixture` → `tests/ImagePlaygroundExtenderTests/PackLoaderTests.swift`

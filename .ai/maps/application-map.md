@@ -11,7 +11,7 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 
 ## Pages or screens
 
-- Root window content (hosts the Pack screen) → `application/ImagePlaygroundExtender/ContentView.swift`
+- Root window content (Pack screen plus walking-skeleton button) → `application/ImagePlaygroundExtender/ContentView.swift`
 - Pack screen: Open Pack…, Assets list or error → `application/ImagePlaygroundExtender/PackScreen.swift`
 
 ## State
@@ -26,11 +26,21 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 - Pack file format → `docs/pack-format.md`
 - Example Pack → `examples/cyberpunk-icons.json`
 
+## Image generation
+
+- `ImageGenerating` protocol, request and error types → `application/ImagePlaygroundExtender/ImageGenerating.swift`
+- Real adapter on `ImageCreator` (only `ImagePlayground` import) → `application/ImagePlaygroundExtender/ImageCreatorGenerator.swift`
+- PNG writer → `application/ImagePlaygroundExtender/PNGWriter.swift`
+- Walking skeleton model (ticket 02) → `application/ImagePlaygroundExtender/WalkingSkeletonModel.swift`
+- Walking skeleton view, "Generate test image" button → `application/ImagePlaygroundExtender/WalkingSkeletonView.swift`
+
 ## Client tests
 
 - Scaffold tests → `tests/ImagePlaygroundExtenderTests/ScaffoldTests.swift`
 - Pack loading tests → `tests/ImagePlaygroundExtenderTests/PackLoaderTests.swift`
 - Pack screen model tests → `tests/ImagePlaygroundExtenderTests/PackDocumentModelTests.swift`
+- Walking skeleton and PNG writer tests (fake generator) → `tests/ImagePlaygroundExtenderTests/WalkingSkeletonTests.swift`
+- Adapter error mapping and opt-in real-model test → `tests/ImagePlaygroundExtenderTests/ImageCreatorGeneratorTests.swift`
 
 ## Related
 

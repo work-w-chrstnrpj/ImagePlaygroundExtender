@@ -21,6 +21,7 @@ Confirmed by ticket 01 (scaffold). Run from the repo root. Project `ImagePlaygro
 - Lint: not configured; do not claim a lint pass
 - Typecheck: covered by the build
 - Test: `xcodebuild -scheme ImagePlaygroundExtender -destination 'platform=macOS' test`
+- Real-model test (opt-in, needs Apple Intelligence; skipped by default): `TEST_RUNNER_IPE_REAL_MODEL=1 xcodebuild -scheme ImagePlaygroundExtender -destination 'platform=macOS' test -only-testing:ImagePlaygroundExtenderTests/RealModelTests`. Findings are in `docs/architecture.md`.
 - Build: `xcodebuild -scheme ImagePlaygroundExtender -destination 'platform=macOS' build`
 
 ## How We Work

@@ -1,11 +1,15 @@
 import SwiftUI
 
-/// Root view: the Pack screen.
+/// Root view: the Pack screen, with the ticket 02 walking-skeleton button below it.
 struct ContentView: View {
     @State private var packModel = PackDocumentModel()
 
     var body: some View {
-        PackScreen(model: packModel)
-            .frame(minWidth: 480, minHeight: 320)
+        VStack(spacing: 0) {
+            PackScreen(model: packModel)
+            Divider()
+            WalkingSkeletonView(generator: ImageCreatorGenerator())
+        }
+        .frame(minWidth: 480, minHeight: 320)
     }
 }
