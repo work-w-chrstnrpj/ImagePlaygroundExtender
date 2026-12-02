@@ -1,6 +1,6 @@
 # Driving Extender from an agent (MCP)
 
-Claude Code, Codex or any MCP client can plan and run Extender: create and edit Presets, generate, judge the Candidates, pick and export. **Extender stays the only image generator**: images come from Apple's Image Playground inside Extender. The agent never makes images itself. Decisions: [ADR-0003](adr/0003-agent-control-over-mcp.md) (MCP and the local socket), [ADR-0004](adr/0004-extender-accepts-images-for-autonomous-runs.md) (Auto-accept).
+Claude Code, Codex or any MCP client can plan and run Extender: create and edit Presets, generate, judge the Candidates, pick and export. **Extender stays the only image generator**: images come from Apple's Image Playground inside Extender. The agent never makes images itself. New to Extender? Start with the [user guide](user-guide.md): install, the window, and connecting Claude Code, Claude Desktop or Codex. Decisions: [ADR-0003](adr/0003-agent-control-over-mcp.md) (MCP and the local socket), [ADR-0004](adr/0004-extender-accepts-images-for-autonomous-runs.md) (Auto-accept).
 
 ## How it works
 

@@ -1,0 +1,165 @@
+# Image Playground Extender: user guide
+
+Image Playground Extender turns one description of a style plus a list of items into a matching set of icons or sprites at the sizes you need, using Apple's Image Playground on your Mac. You can run it by hand in its window, or let an AI app such as Claude or Codex plan and run it for you.
+
+- [Install](#install)
+- [Make a set of images in the window](#make-a-set-of-images-in-the-window)
+- [Connect an AI app](#connect-an-ai-app)
+- [Update or uninstall](#update-or-uninstall)
+- [Troubleshooting](#troubleshooting)
+
+## Install
+
+### What you need
+
+- A Mac with **macOS 27** or later and **Apple Intelligence** turned on (System Settings → Apple Intelligence & Siri). Image Playground must work on the Mac.
+- **Xcode** (to build the app from this repository).
+
+### Build and install
+
+From the repository folder:
+
+```bash
+xcodebuild -scheme ImagePlaygroundExtender -destination 'platform=macOS' -configuration Release -derivedDataPath build/release build
+```
+
+```bash
+ditto build/release/Build/Products/Release/ImagePlaygroundExtender.app /Applications/ImagePlaygroundExtender.app
+```
+
+```bash
+open /Applications/ImagePlaygroundExtender.app
+```
+
+The app is signed for this Mac only. To give it to someone else, they build it the same way on their Mac.
+
+## Make a set of images in the window
+
+The window has your **Presets** on the left and the selected Preset's editor on the right.
+
+1. **New Preset** (+, or ⌘N). A Preset is one set of images you want to make, saved automatically.
+2. Fill in the Preset:
+   - **Name**: also the name of the export folder.
+   - **Style prompt**: the look every image shares, for example "flat pastel icon, rounded shapes, centred".
+   - **Sizes**: the square pixel sizes to export, for example `64, 128`.
+   - **Remove background**: export with a transparent background.
+   - **Reference image** (optional): a picture every image should follow.
+   - **Assets**: one row per image, each with a name (`sun`) and a prompt (`a smiling sun`). An Asset can have its own sizes.
+3. **Generate**. Extender opens Apple's Image Playground window for one Asset at a time. When you like the image, click **Done** in that window to keep it, or close it to skip that Asset. Extender then moves to the next Asset.
+4. Each kept image becomes a **Candidate**. Want another option? **Generate another** for that Asset. Click a Candidate to **pick** it.
+5. **Export** writes the picked Candidates. **Auto-pick first** picks the first Candidate for any Asset you did not pick.
+
+Files go to `~/Pictures/ImagePlaygroundExtender/<Preset name>/`:
+
+- `<asset>-<size>.png`: each size, for example `sun-64.png` and `sun-128.png`.
+- `_raw/<asset>.png`: the full image Image Playground made. **Re-export from _raw** remakes the sizes from these, for example after you change Sizes.
+
+Presets can also be shared as files: **Import Pack JSON…** and **Export Pack JSON…** in the toolbar. The file format is in [pack-format.md](pack-format.md).
+
+## Connect an AI app
+
+### How it works
+
+Extender does **not** connect to an AI provider and sends nothing to any AI service. It works the other way round: your AI app (Claude Code, Claude Desktop, Codex, or any app that supports MCP, the Model Context Protocol) starts Extender's helper, `ImagePlaygroundExtender --mcp`, and uses it to control the open Extender window. The AI uses your own account with that app; images are still made only by Image Playground on your Mac.
+
+So the AI can turn "I need weather icons for my app" or a picture you drop in into a Preset, start Generate, look at the results, pick and export.
+
+You set this up once per AI app. In every case **Extender must be open** while the AI works.
+
+The command each AI app runs is:
+
+```
+/Applications/ImagePlaygroundExtender.app/Contents/MacOS/ImagePlaygroundExtender --mcp
+```
+
+### Claude Code
+
+```bash
+claude mcp add --scope user image-playground-extender -- /Applications/ImagePlaygroundExtender.app/Contents/MacOS/ImagePlaygroundExtender --mcp
+```
+
+Check it:
+
+```bash
+claude mcp list
+```
+
+`image-playground-extender` should say **Connected**. Start a new `claude` session to use it.
+
+### Claude Desktop
+
+1. Open Claude Desktop → **Settings** → **Developer** → **Edit Config**. This opens `~/Library/Application Support/Claude/claude_desktop_config.json`.
+2. Add Extender under `mcpServers` (keep any servers already there):
+
+   ```json
+   {
+     "mcpServers": {
+       "image-playground-extender": {
+         "command": "/Applications/ImagePlaygroundExtender.app/Contents/MacOS/ImagePlaygroundExtender",
+         "args": ["--mcp"]
+       }
+     }
+   }
+   ```
+
+3. Quit and reopen Claude Desktop. Extender's tools appear in the chat's tools menu.
+
+### Codex
+
+Add to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.image-playground-extender]
+command = "/Applications/ImagePlaygroundExtender.app/Contents/MacOS/ImagePlaygroundExtender"
+args = ["--mcp"]
+```
+
+Start a new Codex session.
+
+### Other MCP apps
+
+Cursor, VS Code and other apps that support MCP servers: add a **stdio** server with the command `/Applications/ImagePlaygroundExtender.app/Contents/MacOS/ImagePlaygroundExtender` and the argument `--mcp`.
+
+### Check that it is connected
+
+Extender's toolbar shows the connection:
+
+- **No agent** (grey dot): no AI app is connected.
+- **Connected: Claude Code** (green dot), or Codex, or the app's own name. Two or more show as "2 agents".
+- **Working: Generate** (spinner): the AI is doing something right now.
+
+Hover over it to see the last few actions and their times.
+
+### What to ask
+
+Ask in plain words, for example:
+
+- "Use Image Playground Extender to make weather icons: sun, rain, snow, storm. Flat pastel style, 64 and 128 px, transparent background. Run it hands-off, pick the best and export."
+- (with a picture attached) "Look at this image and make a matching set of 5 icons in its style with Extender. Use the picture as the reference image."
+
+**Hands-off or by you.** Each image Image Playground makes has to be accepted (its Done button). If you ask for a hands-off run, Extender presses Done itself on the first image shown, and an Asset with no image within 120 seconds is marked failed while the run continues. Otherwise you click Done in each window yourself, as in the window workflow.
+
+The AI can do what the window can: create, edit, duplicate, import and export Presets; generate; pick; export. It cannot change the export folder or delete exported files. Full tool list and details: [agents.md](agents.md).
+
+## Update or uninstall
+
+**Update** after pulling new code: quit Extender, then run the three install commands again. The AI app setup stays the same, because the path in `/Applications` does not change.
+
+**Uninstall**:
+
+1. Remove Extender from each AI app: `claude mcp remove image-playground-extender -s user`, delete the `image-playground-extender` entry from Claude Desktop's config or Codex's `config.toml`.
+2. Quit Extender and move `/Applications/ImagePlaygroundExtender.app` to the Trash.
+3. Optional: your Presets are in `~/Library/Application Support/ImagePlaygroundExtender/` and your exports in `~/Pictures/ImagePlaygroundExtender/`. Keep or delete them.
+
+## Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| The AI says "Image Playground Extender is not running" | Open Extender; the AI can try again. |
+| `claude mcp list` says failed, or the toolbar never shows the AI | Check the path in the setup: the file `/Applications/ImagePlaygroundExtender.app/Contents/MacOS/ImagePlaygroundExtender` must exist. Start a new session after changing setup. |
+| The toolbar shows "No agent" while the AI is open | The AI app only starts Extender's helper when its session starts. Start a new session; if Extender was closed, the helper connects within 2 seconds of opening it. |
+| Generate is greyed out | The Preset has a problem; the editor shows which field. |
+| An Asset says "No image within 120s" | Image Playground refused or stalled on that prompt. Rephrase it and **Generate another**. |
+| Image Playground never opens, or says it is unavailable | Turn on Apple Intelligence and check that the Image Playground app works on its own. |
+| The Dock shows a plain icon | Quit Extender, reinstall with `ditto` as above, and open it again. Old copies of the app elsewhere on the Mac (for example Xcode builds) can confuse the Dock. |
+| A Preset cannot be deleted ("couldn't be removed") | Its file was already removed outside the app. Quit and reopen Extender. |
