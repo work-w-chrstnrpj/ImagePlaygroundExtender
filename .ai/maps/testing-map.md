@@ -8,9 +8,13 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 
 - All Swift Testing tests, one target (`ImagePlaygroundExtenderTests`) → `tests/ImagePlaygroundExtenderTests`
 - Scaffold checks, tests named `image-playground-extender/01#ACn` → `tests/ImagePlaygroundExtenderTests/ScaffoldTests.swift`
+- Pack decoding and validation, `image-playground-extender/03#AC1-5` → `tests/ImagePlaygroundExtenderTests/PackLoaderTests.swift`
+- Pack screen model, `image-playground-extender/03#AC6` → `tests/ImagePlaygroundExtenderTests/PackDocumentModelTests.swift`
 
 ## Fixtures and setup
 
+- Pack fixtures are inline JSON written to a temp folder by `PackFixture` → `tests/ImagePlaygroundExtenderTests/PackLoaderTests.swift`
+- Example Pack, also loaded by a test → `examples/cyberpunk-icons.json`
 - Run everything: `xcodebuild -scheme ImagePlaygroundExtender -destination 'platform=macOS' test` → `ImagePlaygroundExtender.xcodeproj`
 
 ## Related

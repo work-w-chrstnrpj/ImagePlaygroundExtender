@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// Root view. Intentionally empty until later tickets add the Pack workflow.
+/// Root view: the Pack screen.
 struct ContentView: View {
+    @State private var packModel = PackDocumentModel()
+
     var body: some View {
-        Color.clear
+        PackScreen(model: packModel)
             .frame(minWidth: 480, minHeight: 320)
     }
 }
