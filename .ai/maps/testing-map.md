@@ -9,6 +9,13 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 - All Swift Testing tests, one target (`ImagePlaygroundExtenderTests`) → `tests/ImagePlaygroundExtenderTests`
 - Scaffold checks, tests named `image-playground-extender/01#ACn` → `tests/ImagePlaygroundExtenderTests/ScaffoldTests.swift`
 
+- Walking skeleton, PNG writer, unavailable error via a fake `ImageGenerating` (`image-playground-extender/02#ACn`) → `tests/ImagePlaygroundExtenderTests/WalkingSkeletonTests.swift`
+- `ImageCreator` error mapping → `tests/ImagePlaygroundExtenderTests/ImageCreatorGeneratorTests.swift`
+
+## Integration (opt-in)
+
+- Real-model test, runs only with `TEST_RUNNER_IPE_REAL_MODEL=1` → `tests/ImagePlaygroundExtenderTests/ImageCreatorGeneratorTests.swift`
+
 ## Fixtures and setup
 
 - Run everything: `xcodebuild -scheme ImagePlaygroundExtender -destination 'platform=macOS' test` → `ImagePlaygroundExtender.xcodeproj`
