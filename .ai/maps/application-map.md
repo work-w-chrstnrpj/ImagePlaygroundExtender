@@ -33,6 +33,7 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 - `ImageGenerating` protocol, request and error types → `application/ImagePlaygroundExtender/ImageGenerating.swift`
 - Real adapter on `ImageCreator` (only app file importing `ImagePlayground`; builds concepts) → `application/ImagePlaygroundExtender/ImageCreatorGenerator.swift`
 - Pack exporter (output folder, `_raw/`, resizing, oversize flags, `RawProcessing` hook) → `application/ImagePlaygroundExtender/PackExporter.swift`
+- Background removal (`BackgroundRemover`, `ForegroundMasking`, Vision masker) → `application/ImagePlaygroundExtender/BackgroundRemover.swift`
 - PNG writer → `application/ImagePlaygroundExtender/PNGWriter.swift`
 - Walking skeleton model (ticket 02) → `application/ImagePlaygroundExtender/WalkingSkeletonModel.swift`
 - Walking skeleton view (not in the window since ticket 04) → `application/ImagePlaygroundExtender/WalkingSkeletonView.swift`
@@ -44,6 +45,7 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 - Pack screen model tests → `tests/ImagePlaygroundExtenderTests/PackDocumentModelTests.swift`
 - Pack session tests (scripted fake generator) → `tests/ImagePlaygroundExtenderTests/PackSessionTests.swift`
 - Pick and export tests (temp folders, PNGs read back) → `tests/ImagePlaygroundExtenderTests/PackExportTests.swift`
+- Background removal tests (real on-device Vision, injected masks) → `tests/ImagePlaygroundExtenderTests/BackgroundRemovalTests.swift`
 - Walking skeleton and PNG writer tests (fake generator) → `tests/ImagePlaygroundExtenderTests/WalkingSkeletonTests.swift`
 - Adapter error mapping and opt-in real-model test → `tests/ImagePlaygroundExtenderTests/ImageCreatorGeneratorTests.swift`
 

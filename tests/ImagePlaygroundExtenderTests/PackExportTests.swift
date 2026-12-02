@@ -88,7 +88,7 @@ private func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath:
 /// Fills every image with one colour; fails for the Assets named in `failing`.
 private struct PaintProcessing: RawProcessing {
     var failing: Set<String> = []
-    func process(_ raw: CGImage, asset: Asset, pack: Pack) throws -> ProcessedRaw {
+    func process(_ raw: CGImage, asset: Asset, pack: Pack) async throws -> ProcessedRaw {
         struct Boom: Error, LocalizedError { var errorDescription: String? { "processing failed" } }
         if failing.contains(asset.name) { throw Boom() }
         return ProcessedRaw(image: solid(red: 7, width: raw.width, height: raw.height), warning: "painted")
