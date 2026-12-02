@@ -12,7 +12,8 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 - Pack screen model, `image-playground-extender/03#AC6` and `04#AC6` → `tests/ImagePlaygroundExtenderTests/PackDocumentModelTests.swift`
 - Pack session against a scripted fake (failure, unavailable, cancel gate), `image-playground-extender/04#AC1-6` → `tests/ImagePlaygroundExtenderTests/PackSessionTests.swift`
 
-- Walking skeleton, PNG writer, unavailable error via a fake `ImageGenerating` (`image-playground-extender/02#ACn`) → `tests/ImagePlaygroundExtenderTests/WalkingSkeletonTests.swift`
+- Walking skeleton, PNG writer, unavailable error via a fake `ImageGenerating` (tests named `image-playground-extender/02#AC1`, `#AC2`, `#AC4`) → `tests/ImagePlaygroundExtenderTests/WalkingSkeletonTests.swift`
+- Reference image as an image concept, with and without (`07#AC1`, `07#AC2`) → `tests/ImagePlaygroundExtenderTests/ReferenceImageTests.swift`
 - `ImageCreator` error mapping → `tests/ImagePlaygroundExtenderTests/ImageCreatorGeneratorTests.swift`
 
 ## Integration (opt-in)

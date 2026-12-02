@@ -58,7 +58,8 @@ struct ImageCreatorGenerator: ImageGenerating {
         }
     }
 
-    private static func concepts(for request: GenerationRequest) throws(ImageGenerationError) -> [ImagePlaygroundConcept] {
+    /// Text concepts for the prompts, then one image concept when the request has a reference image (ticket 07).
+    static func concepts(for request: GenerationRequest) throws(ImageGenerationError) -> [ImagePlaygroundConcept] {
         var concepts = request.prompts.map { ImagePlaygroundConcept.text($0) }
         if let url = request.referenceImageURL {
             guard let concept = ImagePlaygroundConcept.image(url) else {

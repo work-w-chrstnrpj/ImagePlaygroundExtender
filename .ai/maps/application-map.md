@@ -31,7 +31,7 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 ## Image generation
 
 - `ImageGenerating` protocol, request and error types → `application/ImagePlaygroundExtender/ImageGenerating.swift`
-- Real adapter on `ImageCreator` (only `ImagePlayground` import) → `application/ImagePlaygroundExtender/ImageCreatorGenerator.swift`
+- Real adapter on `ImageCreator` (only app file importing `ImagePlayground`; builds concepts) → `application/ImagePlaygroundExtender/ImageCreatorGenerator.swift`
 - PNG writer → `application/ImagePlaygroundExtender/PNGWriter.swift`
 - Walking skeleton model (ticket 02) → `application/ImagePlaygroundExtender/WalkingSkeletonModel.swift`
 - Walking skeleton view (not in the window since ticket 04) → `application/ImagePlaygroundExtender/WalkingSkeletonView.swift`
