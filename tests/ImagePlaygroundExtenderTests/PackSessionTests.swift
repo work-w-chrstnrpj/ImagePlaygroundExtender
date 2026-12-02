@@ -52,6 +52,26 @@ private final class ScriptedGenerator: ImageGenerating {
     }
 }
 
+/// Delegates to `first` until `switchOver()`, then to `then`; for re-run tests.
+private final class SwitchingGenerator: ImageGenerating {
+    private let first: ScriptedGenerator
+    private let then: ScriptedGenerator
+    private let switched = Mutex(false)
+
+    init(first: ScriptedGenerator, then: ScriptedGenerator) {
+        self.first = first
+        self.then = then
+    }
+
+    func switchOver() { switched.withLock { $0 = true } }
+    private var current: ScriptedGenerator { switched.withLock { $0 } ? then : first }
+
+    func checkAvailability() async throws(ImageGenerationError) { try await current.checkAvailability() }
+    func generate(_ request: GenerationRequest) async throws(ImageGenerationError) -> [CGImage] {
+        try await current.generate(request)
+    }
+}
+
 private func solidImage() -> CGImage {
     let context = CGContext(
         data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 0,
@@ -76,7 +96,7 @@ private func makePack(assets: [(String, String)] = [("home", "a house"), ("gear"
 }
 
 @MainActor
-@Suite("image-playground-extender/04 Pack session")
+@Suite("image-playground-extender/04 Pack session", .timeLimit(.minutes(1)))
 struct PackSessionTests {
 
     @Test("image-playground-extender/04#AC1 running a Pack requests 4 Candidates per Asset combining Style and Asset prompts")
@@ -161,14 +181,34 @@ struct PackSessionTests {
     @Test("image-playground-extender/04#AC5 if the model becomes unavailable mid-run the run stops with one message")
     func unavailableDuringRun() async {
         let pack = makePack()
-        let fake = ScriptedGenerator(behaviors: ["a house": .fail(.unavailable)])
+        let fake = ScriptedGenerator(behaviors: ["a gear": .fail(.unavailable)])
         let session = PackSession(pack: pack, generator: fake)
 
         await session.run()
 
-        #expect(fake.requests.count == 1)
+        #expect(fake.requests.count == 2)
         #expect(session.message == ImageGenerationError.unavailable.localizedDescription)
-        #expect(pack.assets.allSatisfy { session.state(for: $0) == .pending })
+        #expect(session.candidates(for: pack.assets[0]).count == 4)
+        #expect(session.state(for: pack.assets[1]) == .pending)
+        #expect(session.state(for: pack.assets[2]) == .pending)
+    }
+
+    @Test("image-playground-extender/04#AC5 an unavailable model on a re-run keeps the earlier Candidates")
+    func unavailableRerunKeepsCandidates() async {
+        let pack = makePack()
+        let available = ScriptedGenerator()
+        let unavailable = ScriptedGenerator(unavailable: .unavailable)
+        let switching = SwitchingGenerator(first: available, then: unavailable)
+        let session = PackSession(pack: pack, generator: switching)
+        await session.run()
+        let before = session.candidates(for: pack.assets[0])
+        #expect(before.count == 4)
+
+        switching.switchOver()
+        await session.run()
+
+        #expect(session.message == ImageGenerationError.unavailable.localizedDescription)
+        #expect(session.candidates(for: pack.assets[0]) == before)
     }
 
     @Test("image-playground-extender/04#AC6 the session exposes each Asset's Candidates for the grid")

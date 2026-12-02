@@ -2,11 +2,10 @@ import CoreGraphics
 import Foundation
 import Observation
 
-/// One generated image offered for an Asset. Identity is the `id`, so a pick (ticket 05) can refer to it.
-/// `@unchecked Sendable` because `CGImage` is immutable but not marked `Sendable`.
-struct Candidate: Identifiable, Equatable, @unchecked Sendable {
+/// One generated image offered for an Asset. Identity is the `id`, so a pick can refer to it.
+struct Candidate: Identifiable, Equatable, Sendable {
     let id: UUID
-    /// The Raw image as the model returned it.
+    /// The image as the model returned it.
     let image: CGImage
 
     init(id: UUID = UUID(), image: CGImage) {
@@ -87,7 +86,6 @@ final class PackSession {
         guard !isRunning else { return }
         isRunning = true
         message = nil
-        states = [:]
         let task = Task { await generateAll() }
         runTask = task
         await withTaskCancellationHandler {
@@ -111,6 +109,8 @@ final class PackSession {
             message = error.localizedDescription
             return
         }
+        // Clear earlier results only once the model is known to be usable, so an unavailable re-run keeps them.
+        states = [:]
         for asset in pack.assets {
             if Task.isCancelled {
                 states[asset.id] = .cancelled
@@ -122,6 +122,8 @@ final class PackSession {
                 states[asset.id] = images.isEmpty
                     ? .failed("The model returned no images.")
                     : .done(images.map { Candidate(image: $0) })
+            } catch .unavailable where Task.isCancelled {
+                states[asset.id] = .cancelled
             } catch .unavailable {
                 // The model went away: stop with one message instead of failing every Asset.
                 states[asset.id] = .pending
