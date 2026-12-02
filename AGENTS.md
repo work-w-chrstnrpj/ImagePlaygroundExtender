@@ -16,7 +16,7 @@ Spec: `tickets/image-playground-extender/spec.md`. Decision: `docs/adr/0001-imag
 
 ## Verification Commands
 
-Confirmed by ticket 01 (scaffold). Run from the repo root. Project `ImagePlaygroundExtender.xcodeproj`, shared scheme `ImagePlaygroundExtender`, targets `ImagePlaygroundExtender` (app, `application/ImagePlaygroundExtender/`) and `ImagePlaygroundExtenderTests` (`tests/ImagePlaygroundExtenderTests/`). Both folders are synchronized, so new `.swift` files there join the target without editing the project. The scaffold tests also run `node .ai/cli/bin/cli.mjs validate`, so Node must be on PATH.
+Confirmed by ticket 01 (scaffold). Run from the repo root. Project `ImagePlaygroundExtender.xcodeproj`, shared scheme `ImagePlaygroundExtender`, targets `ImagePlaygroundExtender` (app, `application/ImagePlaygroundExtender/`) and `ImagePlaygroundExtenderTests` (`tests/ImagePlaygroundExtenderTests/`). Both folders are synchronized, so new `.swift` files there join the target without editing the project. The app sandbox and hardened runtime are off and signing is ad-hoc (`-`), because this is a personal local build (spec: no sandbox or signing work); revisit if the app is ever distributed. The scaffold tests also run `node .ai/cli/bin/cli.mjs validate`, so Node must be on PATH.
 
 - Lint: not configured; do not claim a lint pass
 - Typecheck: covered by the build
