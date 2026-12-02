@@ -1,0 +1,14 @@
+{
+  "name": "cyberpunk-icons",
+  "stylePrompt": "flat app icon, cyberpunk style, glowing neon magenta and cyan lines on a dark navy background, centered subject, clean simple shapes",
+  "sizes": [64, 128, 256],
+  "removeBackground": false,
+  "assets": [
+    { "name": "home", "prompt": "a small house" },
+    { "name": "settings", "prompt": "a gear" },
+    { "name": "search", "prompt": "a magnifying glass" },
+    { "name": "profile", "prompt": "a person's head and shoulders" },
+    { "name": "messages", "prompt": "a speech bubble" },
+    { "name": "favicon", "prompt": "a lightning bolt", "sizes": [16, 32] }
+  ]
+}
