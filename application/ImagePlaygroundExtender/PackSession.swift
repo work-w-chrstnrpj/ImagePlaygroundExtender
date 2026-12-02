@@ -26,6 +26,8 @@ enum AssetRunState: Equatable {
     case failed(String)
     /// The run was cancelled before this Asset produced Candidates.
     case cancelled
+    /// The owner closed the Image Playground window for this Asset; the run moved on (ticket 09).
+    case skipped
 
     var candidates: [Candidate] {
         if case .done(let candidates) = self { candidates } else { [] }
@@ -44,6 +46,11 @@ final class PackSession {
     /// Run-level message, for example when the model is unavailable. Nil when there is nothing to say.
     private(set) var message: String?
     private(set) var isRunning = false
+    /// Assets of the current run still to generate, in order, including the one generating now (ticket 09).
+    /// Each leaves when it finishes, fails, is skipped or cancelled; empty when no run is going.
+    private(set) var queue: [Asset] = []
+    /// The Asset a "Generate another" is running for, if any.
+    private(set) var generatingMore: Asset.ID?
     private var states: [Asset.ID: AssetRunState] = [:]
     private var picks: [Asset.ID: Candidate.ID] = [:]
 
@@ -179,10 +186,36 @@ final class PackSession {
     /// Generates Candidates for every Asset in order and returns when the run ends.
     /// Does nothing if a run is already going.
     func run() async {
+        await perform { [self] in await generateAll() }
+    }
+
+    /// Whether "Generate another" can run for `asset` now: no run going and the Asset has finished.
+    func canGenerateMore(for asset: Asset) -> Bool {
+        guard !isRunning, isCurrent(asset) else { return false }
+        switch state(for: asset) {
+        case .done, .skipped, .failed, .cancelled: return true
+        case .pending, .generating: return false
+        }
+    }
+
+    /// Generates more Candidates for one finished Asset and adds them to the ones it has (ticket 09 AC5).
+    /// Earlier Candidates and the pick are kept, also when this is cancelled or fails.
+    func generateMore(for asset: Asset) async {
+        guard canGenerateMore(for: asset) else { return }
+        await perform { [self] in await generateExtra(for: asset) }
+    }
+
+    /// Starts "Generate another" without waiting (for buttons).
+    func startGeneratingMore(for asset: Asset) {
+        guard canGenerateMore(for: asset) else { return }
+        Task { await generateMore(for: asset) }
+    }
+
+    private func perform(_ work: @escaping @MainActor @Sendable () async -> Void) async {
         guard !isRunning else { return }
         isRunning = true
         message = nil
-        let task = Task { await generateAll() }
+        let task = Task { await work() }
         runTask = task
         await withTaskCancellationHandler {
             await task.value
@@ -190,6 +223,7 @@ final class PackSession {
             task.cancel()
         }
         runTask = nil
+        queue = []
         isRunning = false
     }
 
@@ -210,7 +244,9 @@ final class PackSession {
         picks = [:]
         // The run keeps the Pack it started with; edits made meanwhile apply to the next run.
         let pack = self.pack
+        queue = pack.assets
         for asset in pack.assets {
+            defer { queue.removeAll { $0.id == asset.id } }
             if Task.isCancelled {
                 setState(.cancelled, for: asset)
                 continue
@@ -229,10 +265,26 @@ final class PackSession {
                 message = ImageGenerationError.unavailable.localizedDescription
                 return
             } catch .cancelled {
-                setState(.cancelled, for: asset)
+                // Cancelled without a run Cancel: the owner closed the Image Playground window, so skip this Asset.
+                setState(Task.isCancelled ? .cancelled : .skipped, for: asset)
             } catch {
                 setState(Task.isCancelled ? .cancelled : .failed(error.localizedDescription), for: asset)
             }
+        }
+    }
+
+    private func generateExtra(for asset: Asset) async {
+        generatingMore = asset.id
+        defer { generatingMore = nil }
+        let pack = self.pack
+        do throws(ImageGenerationError) {
+            let images = try await generator.generate(Self.request(for: asset, in: pack))
+            guard isCurrent(asset), !images.isEmpty else { return }
+            setState(.done(candidates(for: asset) + images.map { Candidate(image: $0) }), for: asset)
+        } catch .cancelled {
+            // Closing the window or Cancel keeps what the Asset already had.
+        } catch {
+            message = "\(asset.name): \(error.localizedDescription)"
         }
     }
 

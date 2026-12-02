@@ -3,7 +3,7 @@ import Foundation
 import ImagePlayground
 
 /// The real `ImageGenerating` adapter on Apple's on-device `ImageCreator`.
-/// The only file that imports `ImagePlayground`, so the 27.0 deprecation stays here (ADR-0001).
+/// With `ImagePlaygroundWindow.swift`, the only files that import `ImagePlayground` (ADR-0001, ADR-0002).
 struct ImageCreatorGenerator: ImageGenerating {
 
     /// Constructing `ImageCreator` is the availability check: it throws `notSupported`/`unavailable` otherwise.
@@ -70,7 +70,7 @@ struct ImageCreatorGenerator: ImageGenerating {
         return concepts
     }
 
-    private static func style(_ style: GenerationStyle) -> ImagePlaygroundStyle {
+    static func style(_ style: GenerationStyle) -> ImagePlaygroundStyle {
         switch style {
         case .animation: .animation
         case .illustration: .illustration
@@ -78,7 +78,7 @@ struct ImageCreatorGenerator: ImageGenerating {
         }
     }
 
-    private static func options(for request: GenerationRequest) -> ImagePlaygroundOptions {
+    static func options(for request: GenerationRequest) -> ImagePlaygroundOptions {
         var options = ImagePlaygroundOptions()
         options.creationVariety = switch request.variety {
         case .automatic: .automatic

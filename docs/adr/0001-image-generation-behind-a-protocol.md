@@ -1,6 +1,6 @@
 # ADR-0001: Image generation behind a protocol, built on ImageCreator
 
-**Status:** accepted
+**Status:** accepted; its choice of `ImageCreator` as the only real generator is superseded by ADR-0002
 **Date:** 2026-12-01
 **Ticket:** image-playground-extender/01
 **Input:** none

@@ -250,3 +250,97 @@ struct PackSessionTests {
         _ = RunView(session: session).body
     }
 }
+
+@MainActor
+@Suite("image-playground-extender/09 queue, skip and Generate another", .timeLimit(.minutes(1)))
+struct PackSessionQueueTests {
+
+    @Test("image-playground-extender/09#AC3 the queue lists Assets still to generate and empties as each finishes")
+    func queueShrinks() async {
+        let pack = makePack()
+        let fake = ScriptedGenerator(behaviors: ["a gear": .block])
+        let session = PackSession(pack: pack, generator: fake)
+        #expect(session.queue.isEmpty)
+
+        let run = Task { await session.run() }
+        for await prompt in fake.started where prompt == "a gear" { break }
+        #expect(session.queue.map(\.name) == ["gear", "bolt"])
+
+        session.cancel()
+        await run.value
+        #expect(session.queue.isEmpty)
+    }
+
+    @Test("image-playground-extender/09#AC3 a failed Asset leaves the queue too")
+    func failedLeavesQueue() async {
+        let fake = ScriptedGenerator(behaviors: ["a house": .fail(.failed("x"))])
+        let session = PackSession(pack: makePack(), generator: fake)
+        await session.run()
+        #expect(session.queue.isEmpty)
+    }
+
+    @Test("image-playground-extender/09#AC4 cancelling the window skips only that Asset and the run moves on")
+    func windowCancelSkips() async {
+        let pack = makePack()
+        let fake = ScriptedGenerator(behaviors: ["a gear": .fail(.cancelled)])
+        let session = PackSession(pack: pack, generator: fake)
+
+        await session.run()
+
+        #expect(session.state(for: pack.assets[1]) == .skipped)
+        #expect(session.candidates(for: pack.assets[0]).count == 4)
+        #expect(session.candidates(for: pack.assets[2]).count == 4)
+        #expect(session.message == nil)
+    }
+
+    @Test("image-playground-extender/09#AC5 Generate another adds Candidates and keeps earlier ones and the pick")
+    func generateAnotherAppends() async throws {
+        let pack = makePack()
+        let fake = ScriptedGenerator()
+        let session = PackSession(pack: pack, generator: fake)
+        await session.run()
+        let first = try #require(session.candidates(for: pack.assets[0]).last)
+        session.pick(first, for: pack.assets[0])
+
+        await session.generateMore(for: pack.assets[0])
+
+        #expect(session.candidates(for: pack.assets[0]).count == 8)
+        #expect(session.selectedCandidate(for: pack.assets[0]) == first)
+        #expect(session.candidates(for: pack.assets[1]).count == 4)
+        #expect(fake.requests.last?.prompts == ["neon cyberpunk icon", "a house"])
+        #expect(!session.isRunning)
+    }
+
+    @Test("image-playground-extender/09#AC5 cancelling Generate another keeps the earlier Candidates")
+    func generateAnotherCancelled() async {
+        let pack = makePack()
+        let session = PackSession(pack: pack, generator: SwitchingGeneratorForMore())
+        await session.run()
+        await session.generateMore(for: pack.assets[0])
+        #expect(session.candidates(for: pack.assets[0]).count == 4)
+        #expect(session.state(for: pack.assets[0]).candidates.count == 4)
+        #expect(session.message == nil)
+    }
+
+    @Test("image-playground-extender/09#AC5 Generate another works on a skipped Asset")
+    func generateAnotherOnSkipped() async {
+        let pack = makePack()
+        let session = PackSession(pack: pack, generator: ScriptedGenerator(behaviors: ["a gear": .fail(.cancelled)]))
+        await session.run()
+        #expect(session.state(for: pack.assets[1]) == .skipped)
+        await session.generateMore(for: pack.assets[0])
+        #expect(session.candidates(for: pack.assets[0]).count == 8)
+    }
+}
+
+/// Returns 4 images on the first call per prompt, then reports the window cancelled.
+private final class SwitchingGeneratorForMore: ImageGenerating {
+    private let seen = Mutex<Set<String>>([])
+    func checkAvailability() async throws(ImageGenerationError) {}
+    func generate(_ request: GenerationRequest) async throws(ImageGenerationError) -> [CGImage] {
+        let prompt = request.prompts.last ?? ""
+        let firstTime = seen.withLock { $0.insert(prompt).inserted }
+        guard firstTime else { throw .cancelled }
+        return (0..<request.count).map { _ in solidImage() }
+    }
+}

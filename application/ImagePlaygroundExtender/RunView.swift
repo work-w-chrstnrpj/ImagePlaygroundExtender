@@ -42,6 +42,9 @@ struct RunView: View {
                     .foregroundStyle(.red)
                     .textSelection(.enabled)
             }
+            if !session.queue.isEmpty {
+                QueueView(queue: session.queue)
+            }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     ForEach(session.pack.assets) { asset in
@@ -50,7 +53,10 @@ struct RunView: View {
                             sizes: session.pack.targetSizes(for: asset),
                             state: session.state(for: asset),
                             exporting: session.candidateToExport(for: asset),
-                            pick: { session.pick($0, for: asset) }
+                            generatingMore: session.generatingMore == asset.id,
+                            canGenerateMore: packIsValid && session.canGenerateMore(for: asset),
+                            pick: { session.pick($0, for: asset) },
+                            generateMore: { session.startGeneratingMore(for: asset) }
                         )
                     }
                 }
@@ -65,13 +71,24 @@ private struct AssetRunRow: View {
     let state: AssetRunState
     /// The Candidate export will use (picked, or first with auto-pick); highlighted.
     let exporting: Candidate?
+    let generatingMore: Bool
+    let canGenerateMore: Bool
     let pick: (Candidate) -> Void
+    let generateMore: () -> Void
 
     private let columns = [GridItem(.adaptive(minimum: 96, maximum: 160), spacing: 8)]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(asset.name).font(.headline)
+            HStack {
+                Text(asset.name).font(.headline)
+                if generatingMore {
+                    ProgressView().controlSize(.small)
+                } else if canGenerateMore {
+                    Button("Generate another", action: generateMore)
+                        .controlSize(.small)
+                }
+            }
             Text(asset.prompt).foregroundStyle(.secondary)
             Text(sizes.map { "\($0)px" }.joined(separator: ", ") + (asset.sizeOverride == nil ? "" : " (override)"))
                 .font(.caption)
@@ -102,7 +119,24 @@ private struct AssetRunRow: View {
                     .textSelection(.enabled)
             case .cancelled:
                 Text("Cancelled").foregroundStyle(.secondary)
+            case .skipped:
+                Text("Skipped (Image Playground window closed)").foregroundStyle(.secondary)
             }
+        }
+    }
+}
+
+/// The Assets still to generate in this run; each leaves the list once it finishes (ticket 09).
+private struct QueueView: View {
+    let queue: [Asset]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Still to generate (\(queue.count)): \(queue.map(\.name).joined(separator: ", "))")
+                .font(.callout)
+            Text("If Image Playground opens, click an image to accept it for the Asset named in the prompt; Cancel in that window skips the Asset.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 }

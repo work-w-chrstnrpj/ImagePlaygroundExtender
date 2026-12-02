@@ -17,6 +17,8 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 - Walking skeleton, PNG writer, unavailable error via a fake `ImageGenerating` (tests named `image-playground-extender/02#AC1`, `#AC2`, `#AC4`) → `tests/ImagePlaygroundExtenderTests/WalkingSkeletonTests.swift`
 - Reference image as an image concept, with and without (`07#AC1`, `07#AC2`) → `tests/ImagePlaygroundExtenderTests/ReferenceImageTests.swift`
 - `ImageCreator` error mapping → `tests/ImagePlaygroundExtenderTests/ImageCreatorGeneratorTests.swift`
+- Window bridge, window generator, fallback generator (`image-playground-extender/09#AC1`, `#AC2`, `#AC4`) → `tests/ImagePlaygroundExtenderTests/WindowGenerationTests.swift`
+- Queue, skip on window cancel, Generate another (`image-playground-extender/09#AC3`–`#AC5`) → `tests/ImagePlaygroundExtenderTests/PackSessionTests.swift` (`PackSessionQueueTests`)
 
 ## Integration (opt-in)
 
