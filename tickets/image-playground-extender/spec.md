@@ -23,7 +23,7 @@ A personal-use native Mac app that sits on top of the same on-device model. I de
 11. As the owner, I want a warning when a target size is larger than the raw image, so that I never ship soft upscaled assets by accident.
 12. As the owner, I want a per-Pack switch for background removal, so that I get transparent PNGs when I need them.
 13. As the owner, I want the Raw image of the picked Candidate kept in `_raw/`, so that I can re-export without regenerating.
-14. As the owner, I want output as `<pack>/<asset>.png` in a folder, so that I can drop it into a project.
+14. As the owner, I want output as `<pack>/<asset>-<size>.png` in a folder (one file per target size; see `docs/pack-format.md`), so that I can drop it into a project.
 15. As the owner, I want to re-export after changing sizes or the background switch, so that I do not pay for generation twice.
 
 ## Implementation Decisions

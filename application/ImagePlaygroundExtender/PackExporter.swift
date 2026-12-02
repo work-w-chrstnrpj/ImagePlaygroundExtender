@@ -55,15 +55,19 @@ enum PackExportError: Error, Equatable, LocalizedError {
     /// The folder exists, is not empty and has no marker, so this app did not make it.
     case folderNotCreatedByApp(folder: String)
     case cannotPrepareFolder(folder: String, reason: String)
+    /// Re-export found no folder of this Pack to read `_raw/` from.
+    case notExportedYet(folder: String)
 
     var errorDescription: String? {
         switch self {
         case .folderOwnedByAnotherPack(let folder, let owner):
-            "Not exported: \(folder) belongs to another Pack (\(owner)). Rename this Pack or move that folder."
+            "Not exported: \(folder) belongs to another Pack (\(owner)). Rename this Pack, move that folder, or delete its \(PackExporter.markerFileName) file to release it."
         case .folderNotCreatedByApp(let folder):
             "Not exported: \(folder) already exists with files this app did not write. Rename this Pack or move that folder."
         case .cannotPrepareFolder(let folder, let reason):
             "Not exported: could not prepare \(folder): \(reason)"
+        case .notExportedYet(let folder):
+            "Nothing to re-export: \(folder) has no export of this Pack yet. Pick Candidates and export first."
         }
     }
 }
@@ -74,6 +78,8 @@ enum PackExportError: Error, Equatable, LocalizedError {
 struct PackExporter: Sendable {
     static let rawFolderName = "_raw"
     static let markerFileName = ".pack-source"
+    /// Inside `_raw/`: earlier Raw images replaced by a different pick. Never deleted by the app.
+    static let previousFolderName = ".previous"
 
     static var defaultOutputRoot: URL {
         FileManager.default.homeDirectoryForCurrentUser
@@ -110,7 +116,7 @@ struct PackExporter: Sendable {
             }
             let rawURL = Self.rawURL(for: asset, in: folder)
             do {
-                try PNGWriter.write(raw, to: rawURL)
+                try saveRaw(raw, to: rawURL, asset: asset)
                 result.written.append(rawURL)
             } catch {
                 result.failures.append(AssetMessage(asset: asset.name, message: error.localizedDescription))
@@ -123,7 +129,7 @@ struct PackExporter: Sendable {
 
     /// Writes every target size again from the Raw images in `_raw/`, using `pack`'s current sizes. Never generates.
     func reexport(_ pack: Pack, from root: URL) async throws(PackExportError) -> PackExportResult {
-        let folder = try claimFolder(for: pack, in: root)
+        let folder = try existingFolder(for: pack, in: root)
         var result = PackExportResult(folder: folder)
         for asset in pack.assets {
             let rawURL = Self.rawURL(for: asset, in: folder)
@@ -135,6 +141,21 @@ struct PackExporter: Sendable {
             writeSizes(of: raw, asset: asset, pack: pack, folder: folder, into: &result)
         }
         return result
+    }
+
+    /// Writes the Raw image atomically. A different Raw already there is moved to `_raw/.previous/` first,
+    /// because it is the only copy of that generation.
+    private func saveRaw(_ raw: CGImage, to rawURL: URL, asset: Asset) throws {
+        let data = try PNGWriter.pngData(raw, for: rawURL)
+        let fileManager = FileManager.default
+        if let existing = try? Data(contentsOf: rawURL) {
+            guard existing != data else { return }
+            let previous = rawURL.deletingLastPathComponent().appending(path: Self.previousFolderName, directoryHint: .isDirectory)
+            try fileManager.createDirectory(at: previous, withIntermediateDirectories: true)
+            let stamp = Date().formatted(.iso8601.year().month().day().time(includingFractionalSeconds: true).timeSeparator(.omitted))
+            try fileManager.moveItem(at: rawURL, to: previous.appending(path: "\(asset.name)-\(stamp)-\(UUID().uuidString.prefix(4)).png"))
+        }
+        try PNGWriter.write(data, to: rawURL)
     }
 
     private func writeSizes(of raw: CGImage, asset: Asset, pack: Pack, folder: URL, into result: inout PackExportResult) {
@@ -173,10 +194,12 @@ struct PackExporter: Sendable {
         let side = min(image.width, image.height)
         let crop = CGRect(x: (image.width - side) / 2, y: (image.height - side) / 2, width: side, height: side)
         let hasAlpha = ![.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo)
+        // Keep the source's RGB colour space (for example Display P3) so neon colours are not clipped to sRGB.
+        let space = image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!
         guard let square = image.cropping(to: crop),
               let context = CGContext(
                   data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
-                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                  space: space,
                   bitmapInfo: (hasAlpha ? CGImageAlphaInfo.premultipliedLast : .noneSkipLast).rawValue
               ) else { throw ResizeError(size: size) }
         context.interpolationQuality = .high
@@ -185,16 +208,33 @@ struct PackExporter: Sendable {
         return resized
     }
 
+    /// The Pack file path as recorded in the marker: symlinks resolved, so `/tmp/x` and `/private/tmp/x` match.
+    private static func ownerPath(of pack: Pack) -> String {
+        // Resolve through the parent folder: a file that is missing (or moved) is not resolved on its own.
+        let source = pack.sourceURL.standardizedFileURL
+        return source.deletingLastPathComponent().resolvingSymlinksInPath()
+            .appending(path: source.lastPathComponent).path
+    }
+
+    /// The owner recorded in `folder`'s marker, if any.
+    private static func recordedOwner(in folder: URL) -> String? {
+        (try? String(contentsOf: folder.appending(path: markerFileName), encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Compared without case, like the default macOS file system.
+    private static func sameOwner(_ a: String, _ b: String) -> Bool {
+        a.caseInsensitiveCompare(b) == .orderedSame
+    }
+
     /// Makes sure `<root>/<pack>/` is this Pack's folder (AC7), creating it and its marker when new.
     private func claimFolder(for pack: Pack, in root: URL) throws(PackExportError) -> URL {
         let fileManager = FileManager.default
         let folder = Self.folder(for: pack, in: root)
-        let marker = folder.appending(path: Self.markerFileName)
-        let owner = pack.sourceURL.standardizedFileURL.path
-        if let recorded = try? String(contentsOf: marker, encoding: .utf8) {
-            let recordedOwner = recorded.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard recordedOwner == owner else {
-                throw .folderOwnedByAnotherPack(folder: folder.path, owner: recordedOwner)
+        let owner = Self.ownerPath(of: pack)
+        if let recorded = Self.recordedOwner(in: folder) {
+            guard Self.sameOwner(recorded, owner) else {
+                throw .folderOwnedByAnotherPack(folder: folder.path, owner: recorded)
             }
             return folder
         }
@@ -204,9 +244,26 @@ struct PackExporter: Sendable {
         }
         do {
             try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
-            try Data((owner + "\n").utf8).write(to: marker, options: .atomic)
+            // Never overwrite a marker: if another export claimed the folder meanwhile, the check below catches it.
+            try? Data((owner + "\n").utf8).write(to: folder.appending(path: Self.markerFileName), options: .withoutOverwriting)
         } catch {
             throw .cannotPrepareFolder(folder: folder.path, reason: error.localizedDescription)
+        }
+        guard let recorded = Self.recordedOwner(in: folder) else {
+            throw .cannotPrepareFolder(folder: folder.path, reason: "could not write \(Self.markerFileName)")
+        }
+        guard Self.sameOwner(recorded, owner) else {
+            throw .folderOwnedByAnotherPack(folder: folder.path, owner: recorded)
+        }
+        return folder
+    }
+
+    /// For re-export: `<root>/<pack>/` must already be this Pack's folder. Creates nothing.
+    private func existingFolder(for pack: Pack, in root: URL) throws(PackExportError) -> URL {
+        let folder = Self.folder(for: pack, in: root)
+        guard let recorded = Self.recordedOwner(in: folder) else { throw .notExportedYet(folder: folder.path) }
+        guard Self.sameOwner(recorded, Self.ownerPath(of: pack)) else {
+            throw .folderOwnedByAnotherPack(folder: folder.path, owner: recorded)
         }
         return folder
     }

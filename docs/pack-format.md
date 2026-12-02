@@ -61,6 +61,7 @@ Export writes into `<output root>/<name>/`. The output root defaults to `~/Pictu
   .pack-source        the Pack file's path; marks the folder as this Pack's
   _raw/home.png       the Raw image (the picked Candidate, full size, untouched)
   _raw/favicon.png
+  _raw/.previous/     earlier Raw images replaced by a different pick (never deleted by the app)
   home-64.png         <asset>-<size>.png, one per target size
   home-128.png
   home-256.png
@@ -71,7 +72,9 @@ Export writes into `<output root>/<name>/`. The output root defaults to `~/Pictu
 - **File names:** always `<asset>-<size>.png`, even with one size, so names never change when sizes are added.
 - **Resizing:** the Raw image is centre-cropped to its largest square (aspect fill), then downscaled with high-quality interpolation to exactly `size` x `size` pixels.
 - **Never upscaled:** a size larger than the Raw image's shorter side is not written. The export result flags it.
+- **Raw images are kept:** `_raw/<asset>.png` is written atomically. If a different Raw image is already there (a new pick after a new run), the old one is first moved to `_raw/.previous/<asset>-<timestamp>-<id>.png`, because it is the only copy of that generation. Exporting the same Raw again changes nothing.
+- **Colour:** resized PNGs keep the Raw image's RGB colour space (for example Display P3); 8 bits per channel.
 - **Picking:** each Asset exports the Candidate the owner clicked. With "Auto-pick first" on, Assets without a pick export their first Candidate. Assets without either are skipped and listed.
-- **Re-export from `_raw`:** writes every size again from `_raw/<asset>.png` using the Pack's current sizes (edit the file, open it again, press "Re-export from _raw"). It never generates. An Asset with no Raw image is reported and the others still export. Files for sizes that were removed from the Pack are not deleted.
-- **Another Pack's folder is never overwritten:** export refuses a folder whose `.pack-source` names a different Pack file, and an existing non-empty folder with no `.pack-source` (only `.DS_Store` is ignored). Nothing is written and the error names the folder. Rename the Pack (`name`) or move the folder.
+- **Re-export from `_raw`:** writes every size again from `_raw/<asset>.png` using the Pack's current sizes (edit the file, open it again, press "Re-export from _raw"). It never generates and creates nothing: the folder must already hold an export of this Pack. An Asset with no Raw image is reported and the others still export. Files for sizes that were removed from the Pack are not deleted.
+- **Another Pack's folder is never overwritten:** export refuses a folder whose `.pack-source` names a different Pack file, and an existing non-empty folder with no `.pack-source` (only `.DS_Store` is ignored). The Pack file path is compared with symlinks resolved (through its folder) and without case, like the default macOS file system; the marker is never overwritten. Nothing is written and the error names the folder. Rename the Pack (`name`), move the folder, or delete its `.pack-source` to release it.
 - **Errors:** one Asset failing (write, read or processing) is reported for that Asset and does not stop the others.
