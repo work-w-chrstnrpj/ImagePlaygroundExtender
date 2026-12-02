@@ -92,6 +92,7 @@ private func alpha(of image: CGImage, x: Int, y: Int) -> UInt8 {
 }
 
 /// Corners transparent and centre opaque: the background was removed around a centred subject.
+/// Allows a little softness, since the real Vision mask may change slightly between OS versions.
 private func expectCutOut(_ url: URL, sourceLocation: SourceLocation = #_sourceLocation) {
     guard let image = image(at: url) else {
         Issue.record("\(url.lastPathComponent) missing", sourceLocation: sourceLocation)
@@ -100,9 +101,9 @@ private func expectCutOut(_ url: URL, sourceLocation: SourceLocation = #_sourceL
     let last = image.width - 1
     #expect(hasAlphaChannel(image), "\(url.lastPathComponent) has no alpha channel", sourceLocation: sourceLocation)
     for (x, y) in [(0, 0), (last, 0), (0, last), (last, last)] {
-        #expect(alpha(of: image, x: x, y: y) == 0, "corner (\(x), \(y)) not transparent", sourceLocation: sourceLocation)
+        #expect(alpha(of: image, x: x, y: y) <= 8, "corner (\(x), \(y)) not transparent", sourceLocation: sourceLocation)
     }
-    #expect(alpha(of: image, x: image.width / 2, y: image.height / 2) == 255, "centre not opaque", sourceLocation: sourceLocation)
+    #expect(alpha(of: image, x: image.width / 2, y: image.height / 2) >= 247, "centre not opaque", sourceLocation: sourceLocation)
 }
 
 /// No alpha channel at all, so every pixel is opaque.
@@ -118,6 +119,35 @@ private func expectOpaque(_ url: URL, sourceLocation: SourceLocation = #_sourceL
 private struct FixedMask: ForegroundMasking {
     let mask: CGImage?
     func foregroundMask(for image: CGImage) async throws -> CGImage? { mask }
+}
+
+/// Answers in order, one answer per call: a mask, nil (no foreground), or an error.
+private final class ScriptedMasker: ForegroundMasking {
+    enum Answer: Sendable { case mask(CGImage), none, error }
+    private let answers: Mutex<[Answer]>
+    init(_ answers: [Answer]) { self.answers = Mutex(answers) }
+    func foregroundMask(for image: CGImage) async throws -> CGImage? {
+        struct VisionDown: Error {}
+        switch answers.withLock({ $0.removeFirst() }) {
+        case .mask(let mask): return mask
+        case .none: return nil
+        case .error: throw VisionDown()
+        }
+    }
+}
+
+/// A red disc on grey drawn in Display P3.
+private func p3Subject(size: Int, alphaChannel: Bool) -> CGImage {
+    let context = CGContext(
+        data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpace(name: CGColorSpace.displayP3)!,
+        bitmapInfo: (alphaChannel ? CGImageAlphaInfo.premultipliedLast : .noneSkipLast).rawValue
+    )!
+    context.setFillColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 1)
+    context.fill(CGRect(x: 0, y: 0, width: size, height: size))
+    context.setFillColor(red: 1, green: 0, blue: 0.2, alpha: 1)
+    context.fillEllipse(in: CGRect(x: size / 4, y: size / 4, width: size / 2, height: size / 2))
+    return context.makeImage()!
 }
 
 /// A white disc on black, in the grey format a foreground mask uses.
@@ -243,6 +273,46 @@ struct BackgroundRemovalTests {
         #expect(session.exportResult?.warnings == [AssetMessage(asset: "blank", message: BackgroundRemover.noForegroundWarning)])
         expectOpaque(folder.appending(path: "blank-128.png"))
         expectCutOut(folder.appending(path: "home-128.png"))
+    }
+
+    @Test("image-playground-extender/06#AC4 deterministic: with no foreground for one Asset it keeps its background with a warning; the others still cut out")
+    func noForegroundScripted() async throws {
+        let root = try TempRoot()
+        defer { root.remove() }
+        let pack = makePack(removeBackground: true, assets: ["blank", "home"])
+        let exporter = PackExporter(processing: BackgroundRemover(masker: ScriptedMasker([.none, .mask(discMask(size: 1024))])))
+
+        let result = try await exporter.export(pack, raws: ["blank": blank(), "home": subject()], to: root.url)
+
+        #expect(result.failures == [])
+        #expect(result.warnings == [AssetMessage(asset: "blank", message: BackgroundRemover.noForegroundWarning)])
+        expectOpaque(root.url.appending(path: "icons/blank-128.png"))
+        expectCutOut(root.url.appending(path: "icons/home-128.png"))
+    }
+
+    @Test("image-playground-extender/06#AC4 if the foreground mask cannot be made, the Asset keeps its background with a warning")
+    func maskingErrorKeepsBackground() async throws {
+        let root = try TempRoot()
+        defer { root.remove() }
+        let pack = makePack(removeBackground: true, assets: ["home", "gear"])
+        let exporter = PackExporter(processing: BackgroundRemover(masker: ScriptedMasker([.error, .mask(discMask(size: 1024))])))
+
+        let result = try await exporter.export(pack, raws: ["home": subject(), "gear": subject()], to: root.url)
+
+        #expect(result.failures == [])
+        #expect(result.warnings.map(\.asset) == ["home"])
+        #expect(result.warnings.first?.message.hasPrefix(BackgroundRemover.maskFailedWarning) == true)
+        expectOpaque(root.url.appending(path: "icons/home-128.png"))
+        expectCutOut(root.url.appending(path: "icons/gear-128.png"))
+    }
+
+    @Test("image-playground-extender/06 a Display P3 Raw keeps its colour space when cut out and when made opaque")
+    func keepsWideGamut() throws {
+        let p3 = CGColorSpace(name: CGColorSpace.displayP3)!
+        let cut = try BackgroundRemover.applying(discMask(size: 256), to: p3Subject(size: 256, alphaChannel: false))
+        let flat = try BackgroundRemover.opaque(p3Subject(size: 256, alphaChannel: true))
+        #expect(cut.colorSpace == p3)
+        #expect(flat.colorSpace == p3)
     }
 
     @Test("image-playground-extender/06 the app's default exporter removes backgrounds with the Vision masker")

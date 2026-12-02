@@ -11,15 +11,16 @@ protocol ForegroundMasking: Sendable {
 
 /// The on-device Vision foreground instance mask, all instances combined, scaled to the image's full size.
 struct VisionForegroundMasker: ForegroundMasking {
+    /// No colour management: mask values are coverage, not colours. `CIContext` is thread-safe, so one is shared.
+    private static let maskContext = CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull()])
+
     func foregroundMask(for image: CGImage) async throws -> CGImage? {
         let handler = ImageRequestHandler(image)
         guard let observation = try await handler.perform(GenerateForegroundInstanceMaskRequest()),
               !observation.allInstances.isEmpty else { return nil }
         let buffer = try observation.generateScaledMask(for: observation.allInstances, scaledToImageFrom: handler)
         let mask = CIImage(cvPixelBuffer: buffer)
-        // No colour management: mask values are coverage, not colours.
-        let context = CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull()])
-        guard let grey = context.createCGImage(mask, from: mask.extent, format: .L8, colorSpace: CGColorSpaceCreateDeviceGray()) else {
+        guard let grey = Self.maskContext.createCGImage(mask, from: mask.extent, format: .L8, colorSpace: CGColorSpaceCreateDeviceGray()) else {
             throw BackgroundRemover.Failure(reason: "could not read the foreground mask")
         }
         return grey
@@ -30,6 +31,8 @@ struct VisionForegroundMasker: ForegroundMasking {
 /// so the background is transparent; with it off, or when no foreground is found, it returns the image opaque.
 struct BackgroundRemover: RawProcessing {
     static let noForegroundWarning = "No foreground found; background kept."
+    /// Start of the warning when the mask could not be made (for example Vision unavailable); the reason follows.
+    static let maskFailedWarning = "Background removal unavailable; background kept"
 
     struct Failure: Error, LocalizedError {
         let reason: String
@@ -44,7 +47,14 @@ struct BackgroundRemover: RawProcessing {
 
     func process(_ raw: CGImage, asset: Asset, pack: Pack) async throws -> ProcessedRaw {
         guard pack.removeBackground else { return ProcessedRaw(image: try Self.opaque(raw)) }
-        guard let mask = try await masker.foregroundMask(for: raw) else {
+        let mask: CGImage?
+        do {
+            mask = try await masker.foregroundMask(for: raw)
+        } catch {
+            // Like "no foreground": keep the Asset with its background rather than fail it.
+            return ProcessedRaw(image: try Self.opaque(raw), warning: "\(Self.maskFailedWarning): \(error.localizedDescription)")
+        }
+        guard let mask else {
             return ProcessedRaw(image: try Self.opaque(raw), warning: Self.noForegroundWarning)
         }
         return ProcessedRaw(image: try Self.applying(mask, to: raw))
@@ -53,7 +63,7 @@ struct BackgroundRemover: RawProcessing {
     /// `image` at full size with an alpha channel taken from `mask` (a grey image, stretched to fit if its size differs).
     static func applying(_ mask: CGImage, to image: CGImage) throws -> CGImage {
         let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
-        guard let context = context(width: image.width, height: image.height, alpha: .premultipliedLast) else {
+        guard let context = context(like: image, alpha: .premultipliedLast) else {
             throw Failure(reason: "could not make an image with transparency")
         }
         context.clip(to: bounds, mask: mask)
@@ -66,7 +76,7 @@ struct BackgroundRemover: RawProcessing {
     /// Returned as is when it has none.
     static func opaque(_ image: CGImage) throws -> CGImage {
         guard ![.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo) else { return image }
-        guard let context = context(width: image.width, height: image.height, alpha: .noneSkipLast) else {
+        guard let context = context(like: image, alpha: .noneSkipLast) else {
             throw Failure(reason: "could not make an opaque image")
         }
         context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
@@ -74,10 +84,12 @@ struct BackgroundRemover: RawProcessing {
         return flat
     }
 
-    private static func context(width: Int, height: Int, alpha: CGImageAlphaInfo) -> CGContext? {
-        CGContext(
-            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: alpha.rawValue
+    /// A context the size of `image` in its RGB colour space (for example Display P3), so neon colours are not clipped to sRGB.
+    private static func context(like image: CGImage, alpha: CGImageAlphaInfo) -> CGContext? {
+        let space = image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!
+        return CGContext(
+            data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: space, bitmapInfo: alpha.rawValue
         )
     }
 }
