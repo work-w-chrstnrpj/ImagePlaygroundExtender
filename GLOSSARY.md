@@ -36,6 +36,10 @@ _Avoid_: theme, template, system prompt
 One raw generation for an Asset. An Asset has several; the owner picks one.
 _Avoid_: variant, option, result
 
+**Preset**:
+A Pack saved in the app's library (one Pack JSON file in Application Support), edited in place and auto-saved. Can be imported from and exported to a Pack JSON file.
+_Avoid_: template, profile, saved settings
+
 **Raw image**:
 The picked Candidate before resizing or background removal, kept in `_raw/`.
 _Avoid_: original, source image
