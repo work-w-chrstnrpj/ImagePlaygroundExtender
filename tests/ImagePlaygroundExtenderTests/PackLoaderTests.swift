@@ -75,7 +75,6 @@ struct PackLoaderTests {
         #expect(pack.sizes == [64, 128])
         #expect(pack.removeBackground == true)
         #expect(pack.referenceImageURL == fixture.folder.appendingPathComponent("refs/anchor.png").standardizedFileURL)
-        #expect(pack.sourceURL == url)
         #expect(pack.assets.map(\.name) == ["home", "settings"])
         #expect(pack.assets.map(\.prompt) == ["a house", "a gear"])
         #expect(pack.assets[0].sizeOverride == nil)
@@ -92,6 +91,23 @@ struct PackLoaderTests {
         #expect(loaded.name == "my-pack")
         #expect(loaded.referenceImageURL == nil)
         #expect(loaded.removeBackground == false)
+    }
+
+    @Test("image-playground-extender/08#AC4 a Pack file's id is kept; a file without one gets a new id each time it is read")
+    func packId() throws {
+        let fixture = try PackFixture()
+        let id = UUID()
+        let withId = try fixture.write(#"{ "id": "\#(id.uuidString)", "stylePrompt": "s", "sizes": [64], "assets": [ { "name": "a", "prompt": "b" } ] }"#, named: "with.json")
+        let withoutId = try fixture.write(pack(), named: "without.json")
+
+        #expect(try PackLoader.load(from: withId).id == id)
+        #expect(try PackLoader.load(from: withoutId).id != PackLoader.load(from: withoutId).id)
+    }
+
+    @Test("image-playground-extender/08#AC4 an id that is not a UUID is rejected naming the field")
+    func badIdRejected() throws {
+        let error = try loadError(#"{ "id": "nope", "stylePrompt": "s", "sizes": [64], "assets": [ { "name": "a", "prompt": "b" } ] }"#)
+        #expect(error.message == "id must be a UUID string")
     }
 
     @Test("image-playground-extender/03#AC1 the committed example Pack loads")

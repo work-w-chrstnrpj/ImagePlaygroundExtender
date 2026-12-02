@@ -1,7 +1,8 @@
 import Foundation
 
 /// A validated Pack: one Style prompt, optional reference image, target sizes and a list of Assets.
-/// Built only by `PackLoader`, so every value here has passed validation (see docs/pack-format.md).
+/// Built by `PackValidator` (from a file through `PackLoader`, or from the editor's draft), so every value here
+/// has passed validation (see docs/pack-format.md).
 struct Pack: Sendable, Equatable {
     /// Pack name, also the output folder name. Safe to use as a file name.
     let name: String
@@ -15,8 +16,8 @@ struct Pack: Sendable, Equatable {
     let removeBackground: Bool
     /// At least one Asset; names are unique ignoring case.
     let assets: [Asset]
-    /// The Pack file this was loaded from.
-    let sourceURL: URL
+    /// Stable identity from the Pack's `id` (a Preset keeps it across renames). Owns the export folder.
+    let id: UUID
 
     /// The sizes to export for `asset`: its own override if it has one, otherwise the Pack sizes.
     func targetSizes(for asset: Asset) -> [Int] {

@@ -1,10 +1,19 @@
 import Foundation
 
 /// Reads a Pack JSON file and returns a validated `Pack`, or a `PackError` naming what is wrong.
+/// Reading turns the file into a `PackDraft`; `PackValidator` then applies the same rules the editor uses.
 /// The file format is documented in docs/pack-format.md.
 enum PackLoader {
 
     static func load(from url: URL) throws(PackError) -> Pack {
+        try PackValidator.validate(draft(from: url))
+    }
+
+    /// Reads the file into a draft without validating it. A blank `name` becomes the file name without `.json`
+    /// when `nameFromFile` is true; a missing `id` becomes a new one; a relative reference image path is resolved
+    /// against the file's folder, so the draft holds an absolute path. Only unreadable files and wrong JSON
+    /// types throw here.
+    static func draft(from url: URL, nameFromFile: Bool = true) throws(PackError) -> PackDraft {
         let data: Data
         do {
             data = try Data(contentsOf: url)
@@ -21,80 +30,29 @@ enum PackLoader {
             throw .notJSON
         }
 
-        return try validate(file, from: url)
-    }
-
-    // MARK: - Validation
-
-    private static func validate(_ file: PackFile, from url: URL) throws(PackError) -> Pack {
-        let stylePrompt = try requiredText(file.stylePrompt, field: "stylePrompt")
-        let sizes = try validSizes(file.sizes, field: "sizes")
-
-        guard let assetFiles = file.assets, !assetFiles.isEmpty else { throw .noAssets }
-        var assets: [Asset] = []
-        var seenNames: Set<String> = []
-        for (index, assetFile) in assetFiles.enumerated() {
-            let field = "assets[\(index)]"
-            let name = try safeName(requiredText(assetFile.name, field: "\(field).name"), field: "\(field).name")
-            let prompt = try requiredText(assetFile.prompt, field: "\(field).prompt")
-            let sizeOverride = try assetFile.sizes.map { sizes throws(PackError) in
-                try validSizes(sizes, field: "\(field).sizes")
-            }
-            // The default macOS file system ignores case, so "Home" and "home" would overwrite each other.
-            guard seenNames.insert(name.lowercased()).inserted else { throw .duplicateAssetName(name) }
-            assets.append(Asset(name: name, prompt: prompt, sizeOverride: sizeOverride))
-        }
-
         let trimmedName = file.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let name = try safeName(trimmedName.isEmpty ? url.deletingPathExtension().lastPathComponent : trimmedName, field: "name")
-
-        return Pack(
-            name: name,
-            stylePrompt: stylePrompt,
-            referenceImageURL: try referenceImageURL(file.referenceImage, relativeTo: url.deletingLastPathComponent()),
-            sizes: sizes,
+        return PackDraft(
+            id: file.id ?? UUID(),
+            name: trimmedName.isEmpty && nameFromFile ? url.deletingPathExtension().lastPathComponent : trimmedName,
+            stylePrompt: file.stylePrompt ?? "",
+            referenceImagePath: absolutePath(file.referenceImage, relativeTo: url.deletingLastPathComponent()),
+            sizes: file.sizes?.map(\.value) ?? [],
             removeBackground: file.removeBackground ?? false,
-            assets: assets,
-            sourceURL: url
+            assets: (file.assets ?? []).map { asset in
+                AssetDraft(name: asset.name ?? "", prompt: asset.prompt ?? "", sizes: asset.sizes?.map(\.value))
+            }
         )
     }
 
-    private static func requiredText(_ value: String?, field: String) throws(PackError) -> String {
-        let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !trimmed.isEmpty else { throw .missingOrEmpty(field: field) }
-        return trimmed
-    }
-
-    private static func validSizes(_ numbers: [WholeNumber]?, field: String) throws(PackError) -> [Int] {
-        guard let sizes = numbers?.map(\.value), !sizes.isEmpty else { throw .missingOrEmpty(field: field) }
-        if let bad = sizes.first(where: { $0 <= 0 }) { throw .nonPositiveSize(field: field, value: bad) }
-        return sizes
-    }
-
-    /// Names become file and folder names in the export, so reject anything that would escape or hide them.
-    private static func safeName(_ name: String, field: String) throws(PackError) -> String {
-        let forbidden = CharacterSet(charactersIn: "/:").union(.controlCharacters)
-        guard !name.hasPrefix("."), name.rangeOfCharacter(from: forbidden) == nil else {
-            throw .unsafeName(field: field, value: name)
-        }
-        return name
-    }
-
-    /// Resolves the path against the Pack file's folder (absolute and `~` paths are used as is). Blank means none.
-    private static func referenceImageURL(_ path: String?, relativeTo folder: URL) throws(PackError) -> URL? {
+    /// Resolves the path against the Pack file's folder (absolute and `~` paths are used as is). Blank stays blank.
+    private static func absolutePath(_ path: String?, relativeTo folder: URL) -> String {
         let trimmed = path?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !trimmed.isEmpty else { return nil }
+        guard !trimmed.isEmpty else { return "" }
         let expanded = (trimmed as NSString).expandingTildeInPath
-        let url = (expanded.hasPrefix("/")
+        return (expanded.hasPrefix("/")
             ? URL(fileURLWithPath: expanded)
             : folder.appendingPathComponent(expanded)
-        ).standardizedFileURL
-
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), !isDirectory.boolValue else {
-            throw .referenceImageNotFound(path: url.path)
-        }
-        return url
+        ).standardizedFileURL.path
     }
 
     // MARK: - Decoding errors
@@ -140,6 +98,7 @@ enum PackLoader {
         case "sizes": return "a list of positive integers"
         case "assets": return "a list of Assets"
         case "removeBackground": return "true or false"
+        case "id": return "a UUID string"
         default: return "text"
         }
     }
@@ -147,6 +106,7 @@ enum PackLoader {
 
 /// The Pack file as written on disk: every field optional so validation can name what is missing.
 private struct PackFile: Decodable {
+    let id: UUID?
     let name: String?
     let stylePrompt: String?
     let referenceImage: String?

@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Root view: the Pack screen, where a loaded Pack is run.
+/// Root view: the Preset library, where the selected Preset's Pack is edited and run.
 struct ContentView: View {
-    @State private var packModel = PackDocumentModel()
+    @State private var library = PresetLibraryModel()
 
     var body: some View {
-        PackScreen(model: packModel)
-            .frame(minWidth: 560, minHeight: 420)
+        PresetLibraryView(model: library)
+            .frame(minWidth: 760, minHeight: 560)
     }
 }
