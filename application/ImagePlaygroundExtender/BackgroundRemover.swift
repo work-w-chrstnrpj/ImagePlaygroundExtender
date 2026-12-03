@@ -57,8 +57,26 @@ struct BackgroundRemover: RawProcessing {
         guard let mask else {
             return ProcessedRaw(image: try Self.opaque(raw), warning: Self.noForegroundWarning)
         }
-        return ProcessedRaw(image: try Self.applying(mask, to: raw))
+        // Ticket 15: when the subject fills the image (an app-icon tile), Vision can take the tile for background and
+        // keep only the symbol on it. If the mask removes much more than the plain background around the edges,
+        // clear only that edge background instead, so the tile stays whole.
+        let edge = try EdgeBackground(of: raw)
+        guard edge.removedBeyondEdgeBackground(by: mask) > Self.cutIntoSubjectLimit else {
+            return ProcessedRaw(image: try Self.applying(mask, to: raw))
+        }
+        guard edge.clearedShare >= Self.minimumEdgeBackground else {
+            return ProcessedRaw(image: try Self.opaque(raw), warning: Self.cutIntoSubjectKeptWarning)
+        }
+        return ProcessedRaw(image: try Self.applying(try edge.keepMask(), to: raw), warning: Self.cutIntoSubjectWarning)
     }
+
+    /// Share of the image the mask may remove beyond the plain edge background before it counts as cutting into the subject.
+    static let cutIntoSubjectLimit = 0.10
+    /// Below this share of plain edge background there is nothing worth clearing, so the background is kept.
+    /// Well above the one-pixel ring at the image's edges, which always counts as edge background (under 1% at the analysis size).
+    static let minimumEdgeBackground = 0.02
+    static let cutIntoSubjectWarning = "The background cut-out would have removed part of the image; cleared only the plain background around its edges."
+    static let cutIntoSubjectKeptWarning = "The background cut-out would have removed part of the image; background kept."
 
     /// `image` at full size with an alpha channel taken from `mask` (a grey image, stretched to fit if its size differs).
     static func applying(_ mask: CGImage, to image: CGImage) throws -> CGImage {
@@ -91,5 +109,118 @@ struct BackgroundRemover: RawProcessing {
             data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
             space: space, bitmapInfo: alpha.rawValue
         )
+    }
+}
+
+/// The plain background around an image (ticket 15): every pixel reachable from the image's edges through pixels
+/// whose colour stays close to the edge pixel the fill started from and changes little from step to step.
+/// A tile or subject with a clear edge stops the fill, so what is inside it is never cleared.
+struct EdgeBackground {
+    let width: Int
+    let height: Int
+    /// Row-major from the top-left, true where the pixel is plain edge background.
+    let cleared: [Bool]
+
+    /// Largest change per channel (0–255) between neighbouring background pixels, so soft gradients and shadows are followed.
+    static let stepTolerance = 10
+    /// Largest difference per channel (0–255) from the edge pixel the fill started from.
+    static let seedTolerance = 48
+
+    init(width: Int, height: Int, cleared: [Bool]) {
+        self.width = width
+        self.height = height
+        self.cleared = cleared
+    }
+
+    /// The fill runs on a copy at most this many pixels wide or high; the mask is stretched back (smoothly) when applied.
+    static let analysisSize = 512
+
+    init(of image: CGImage) throws {
+        let scale = min(1, Double(Self.analysisSize) / Double(max(image.width, image.height)))
+        let width = max(1, Int((Double(image.width) * scale).rounded()))
+        let height = max(1, Int((Double(image.height) * scale).rounded()))
+        let pixels = try Self.rgba(image, width: width, height: height)
+        var cleared = [Bool](repeating: false, count: width * height)
+        var seed = [Int32](repeating: -1, count: width * height)
+        var stack: [Int] = []
+        stack.reserveCapacity(width * 4)
+        func close(_ a: Int, _ b: Int, _ tolerance: Int) -> Bool {
+            abs(Int(pixels[a * 4]) - Int(pixels[b * 4])) <= tolerance
+                && abs(Int(pixels[a * 4 + 1]) - Int(pixels[b * 4 + 1])) <= tolerance
+                && abs(Int(pixels[a * 4 + 2]) - Int(pixels[b * 4 + 2])) <= tolerance
+        }
+        for x in 0..<width { for index in [x, (height - 1) * width + x] where !cleared[index] {
+            cleared[index] = true; seed[index] = Int32(index); stack.append(index)
+        } }
+        for y in 0..<height { for index in [y * width, y * width + width - 1] where !cleared[index] {
+            cleared[index] = true; seed[index] = Int32(index); stack.append(index)
+        } }
+        while let index = stack.popLast() {
+            let x = index % width, y = index / width
+            let origin = Int(seed[index])
+            for (nx, ny) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] where nx >= 0 && ny >= 0 && nx < width && ny < height {
+                let next = ny * width + nx
+                guard !cleared[next], close(next, index, Self.stepTolerance), close(next, origin, Self.seedTolerance) else { continue }
+                cleared[next] = true
+                seed[next] = Int32(origin)
+                stack.append(next)
+            }
+        }
+        self.init(width: width, height: height, cleared: cleared)
+    }
+
+    /// Share of the image that is plain edge background.
+    var clearedShare: Double {
+        Double(cleared.lazy.filter { $0 }.count) / Double(max(cleared.count, 1))
+    }
+
+    /// Share of the image that `mask` (grey, white = keep; stretched to this size) removes outside the plain edge background.
+    func removedBeyondEdgeBackground(by mask: CGImage) -> Double {
+        guard let grey = Self.grey(mask, width: width, height: height) else { return 0 }
+        var removed = 0
+        for index in 0..<cleared.count where !cleared[index] && grey[index] < 128 { removed += 1 }
+        return Double(removed) / Double(max(cleared.count, 1))
+    }
+
+    /// A grey mask that keeps everything except the plain edge background.
+    func keepMask() throws -> CGImage {
+        let bytes = cleared.map { $0 ? UInt8(0) : UInt8(255) }
+        guard let provider = CGDataProvider(data: Data(bytes) as CFData),
+              let mask = CGImage(
+                width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: width,
+                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
+                provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent
+              ) else { throw BackgroundRemover.Failure(reason: "could not make the edge mask") }
+        return mask
+    }
+
+    /// The image as sRGB RGBA bytes at `width`×`height`, top row first.
+    private static func rgba(_ image: CGImage, width: Int, height: Int) throws -> [UInt8] {
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(
+                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return false }
+            context.interpolationQuality = .medium
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { throw BackgroundRemover.Failure(reason: "could not read the image") }
+        return bytes
+    }
+
+    /// `mask` as grey bytes at `width`×`height`, top row first.
+    private static func grey(_ mask: CGImage, width: Int, height: Int) -> [UInt8]? {
+        var bytes = [UInt8](repeating: 0, count: width * height)
+        let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(
+                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+            ) else { return false }
+            context.draw(mask, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        return drawn ? bytes : nil
     }
 }
