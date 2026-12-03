@@ -247,10 +247,13 @@ final class ControlHandler {
         let session = try session()
         guard !session.isRunning, workInFlight == 0 else { throw Failure("A run is already going. Call get_run_status or cancel_run.") }
         let autoAccept = arguments["autoAccept"]?.boolValue ?? false
-        track { await session.run(autoAccept: autoAccept) }
+        let all = arguments["all"]?.boolValue ?? false
+        let assets = all ? session.pack.assets : session.assetsToGenerate
+        track { await session.run(autoAccept: autoAccept, all: all) }
         return .object([
             "started": .bool(true),
             "autoAccept": .bool(autoAccept),
+            "assets": .array(assets.map { .string($0.name) }),
             "note": .string(autoAccept
                 ? "Extender accepts each Image Playground image itself. Call get_run_status with waitSeconds until running is false."
                 : "Image Playground opens in Extender for each Asset; the owner accepts each image (Done), or call accept_image. Then call get_run_status with waitSeconds."),
@@ -276,6 +279,9 @@ final class ControlHandler {
     private func generateAnother(_ arguments: JSONValue) async throws -> JSONValue {
         let session = try session()
         let asset = try asset(named: arguments["asset"], in: session)
+        if workInFlight == 0, !session.isRunning, session.state(for: asset) == .pending {
+            throw Failure("\(asset.name) has no images yet. Call generate: it makes images only for the Assets that have none and keeps the others.")
+        }
         guard workInFlight == 0, session.canGenerateMore(for: asset) else {
             throw Failure("Can't generate another for \(asset.name) now: a run is going or the Asset has not finished.")
         }

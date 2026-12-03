@@ -178,17 +178,29 @@ final class PackSession {
         )
     }
 
-    /// Starts a run without waiting for it (for buttons).
-    func start() {
-        guard !isRunning else { return }
-        Task { await run() }
+    /// The Assets the next Generate makes (ticket 14): those with no Candidates yet (new, re-prompted, failed,
+    /// skipped or cancelled), so images the owner already has are kept; every Asset when all of them have Candidates.
+    var assetsToGenerate: [Asset] {
+        let missing = pack.assets.filter { candidates(for: $0).isEmpty }
+        return missing.isEmpty ? pack.assets : missing
     }
 
-    /// Generates Candidates for every Asset in order and returns when the run ends.
-    /// Does nothing if a run is already going.
+    /// Whether any Asset has Candidates (so "Regenerate all" would replace something).
+    var hasCandidates: Bool {
+        pack.assets.contains { !candidates(for: $0).isEmpty }
+    }
+
+    /// Starts a run without waiting for it (for buttons). `all` remakes every Asset (Regenerate all).
+    func start(all: Bool = false) {
+        guard !isRunning else { return }
+        Task { await run(all: all) }
+    }
+
+    /// Generates Candidates for `assetsToGenerate` (or every Asset when `all`) in order and returns when the run ends.
+    /// Assets not in the run keep their Candidates and picks. Does nothing if a run is already going.
     /// `autoAccept` (set by an agent, ADR-0004) has Extender accept each Image Playground image itself.
-    func run(autoAccept: Bool = false) async {
-        await perform { [self] in await generateAll(autoAccept: autoAccept) }
+    func run(autoAccept: Bool = false, all: Bool = false) async {
+        await perform { [self] in await generateAll(autoAccept: autoAccept, all: all) }
     }
 
     /// Whether "Generate another" can run for `asset` now: no run going and the Asset has finished.
@@ -234,20 +246,24 @@ final class PackSession {
         runTask?.cancel()
     }
 
-    private func generateAll(autoAccept: Bool) async {
+    private func generateAll(autoAccept: Bool, all: Bool) async {
+        // The run keeps the Pack and the Asset list it started with; edits made meanwhile apply to the next run.
+        let pack = self.pack
+        let targets = all ? pack.assets : assetsToGenerate
         do throws(ImageGenerationError) {
             try await generator.checkAvailability()
         } catch {
             message = error.localizedDescription
             return
         }
-        // Clear earlier results only once the model is known to be usable, so an unavailable re-run keeps them.
-        states = [:]
-        picks = [:]
-        // The run keeps the Pack it started with; edits made meanwhile apply to the next run.
-        let pack = self.pack
-        queue = pack.assets
-        for asset in pack.assets {
+        // Clear the earlier results of the Assets in this run only, and only once the model is known to be usable,
+        // so an unavailable re-run keeps them.
+        for asset in targets {
+            states[asset.id] = nil
+            picks[asset.id] = nil
+        }
+        queue = targets
+        for asset in targets {
             defer { queue.removeAll { $0.id == asset.id } }
             if Task.isCancelled {
                 setState(.cancelled, for: asset)

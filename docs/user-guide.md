@@ -46,6 +46,7 @@ The window has your **Presets** on the left and the selected Preset's editor on 
    - **Reference image** (optional): a picture every image should follow.
    - **Assets**: one row per image, each with a name (`sun`) and a prompt (`a smiling sun`). An Asset can have its own sizes.
 3. **Generate**. Extender opens Apple's Image Playground window for one Asset at a time. When you like the image, click **Done** in that window to keep it, or close it to skip that Asset. Extender then moves to the next Asset.
+   Generate only makes the Assets that have no image yet, so after you add an Asset or change one prompt it reads **Generate 1 missing** and keeps the images you already have. When every Asset has images, Generate makes them all again. **Regenerate all** always makes every Asset again, for example after you change the Style prompt.
 4. Each kept image becomes a **Candidate**. Want another option? **Generate another** for that Asset. Click a Candidate to **pick** it.
 5. **Export** writes the picked Candidates. **Auto-pick first** picks the first Candidate for any Asset you did not pick.
 
@@ -159,7 +160,7 @@ The AI can do what the window can: create, edit, duplicate, import and export Pr
 | `claude mcp list` says failed, or the toolbar never shows the AI | Check the path in the setup: the file `/Applications/ImagePlaygroundExtender.app/Contents/MacOS/ImagePlaygroundExtender` must exist. Start a new session after changing setup. |
 | The toolbar shows "No agent" while the AI is open | The AI app only starts Extender's helper when its session starts. Start a new session; if Extender was closed, the helper connects within 2 seconds of opening it. |
 | Generate is greyed out | The Preset has a problem; the editor shows which field. |
-| An Asset says "No image within 120s" | Image Playground refused or stalled on that prompt. Rephrase it and **Generate another**. |
+| An Asset says "No image within 120s" | Image Playground refused or stalled on that prompt. Rephrase it and click **Generate**: it makes only the missing Assets. |
 | Image Playground never opens, or says it is unavailable | Turn on Apple Intelligence and check that the Image Playground app works on its own. |
 | The Dock shows a plain icon | Quit Extender, reinstall with `ditto` as above, and open it again. Old copies of the app elsewhere on the Mac (for example Xcode builds) can confuse the Dock. |
 | A Preset cannot be deleted ("couldn't be removed") | Its file was already removed outside the app. Quit and reopen Extender. |

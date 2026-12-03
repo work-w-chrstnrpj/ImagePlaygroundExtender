@@ -7,12 +7,22 @@ struct RunView: View {
     /// False while the edited Pack is invalid: Generate, Export and Re-export are disabled.
     var packIsValid = true
 
+    /// "Generate", or "Generate 2 missing" when the next run makes only some of the Assets (ticket 14).
+    var generateTitle: String {
+        let count = session.assetsToGenerate.count
+        return session.isRunning || count == session.pack.assets.count ? "Generate" : "Generate \(count) missing"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Button("Generate") { session.start() }
+                Button(generateTitle) { session.start() }
                     .disabled(!packIsValid || session.isRunning)
                     .keyboardShortcut("g")
+                    .help("Makes images for the Assets that have none yet; when every Asset has images, makes them all again.")
+                Button("Regenerate all") { session.start(all: true) }
+                    .disabled(!packIsValid || session.isRunning || !session.hasCandidates)
+                    .help("Makes new images for every Asset, replacing the ones it has.")
                 Button("Cancel") { session.cancel() }
                     .disabled(!session.isRunning)
                     .keyboardShortcut(".")

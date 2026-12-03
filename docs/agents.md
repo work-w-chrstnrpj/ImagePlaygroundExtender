@@ -50,10 +50,10 @@ Check: ask the agent "list my Image Playground Extender presets".
 | `edit_preset` | Change only what is sent: `fields` (name, stylePrompt, sizes, removeBackground, referenceImage) and/or `asset` (one Asset by name: add, change prompt/sizes, rename with `newName`, `remove`). |
 | `select_preset`, `duplicate_preset`, `delete_preset` | As the window's sidebar and toolbar. |
 | `import_pack_file`, `export_pack_file` | Read or write a Pack JSON file (absolute paths). |
-| `generate` | Start the run. `autoAccept: true` makes it hands-off (see below). |
+| `generate` | Start the run. It makes only the Assets with no Candidates yet (new, re-prompted, failed or skipped) and keeps the others' Candidates and picks; when every Asset has Candidates it makes them all again. `all: true` remakes every Asset. The reply lists the Assets it will make. `autoAccept: true` makes it hands-off (see below). |
 | `get_run_status` | Mode (batch or Image Playground window), output folder, name warning, the open window, the queue, each Asset's state and Candidates as PNG file paths. `waitSeconds` (up to 50) waits for the run to end. |
 | `accept_image`, `skip_asset` | Press Done in the open Image Playground window, or close it and skip that Asset. |
-| `generate_another` | One more Candidate for an Asset (`autoAccept` too). |
+| `generate_another` | One more Candidate for an Asset that already ran (`autoAccept` too). For an Asset never generated or just re-prompted, call `generate`. |
 | `pick_candidate`, `export`, `reexport`, `cancel_run` | As the window's buttons. `export` takes `autoPickFirst`. |
 
 Not available, on purpose: changing the export root folder and deleting exported files.
@@ -92,5 +92,5 @@ What the agent does:
 ## Troubleshooting
 
 - "Image Playground Extender is not running": open the app; the agent can retry.
-- An Asset "failed: No image within 120s": Image Playground refused or stalled. Rephrase its prompt with `edit_preset` and `generate_another`.
+- An Asset "failed: No image within 120s": Image Playground refused or stalled. Rephrase its prompt with `edit_preset`, then `generate`: it makes only that Asset and keeps the rest.
 - `window.note` says Done was not found: click Done yourself; please report it, Apple's window probably changed.
