@@ -143,6 +143,26 @@ struct EdgeBackgroundTests {
         }
     }
 
+    @Test("image-playground-extender/15#AC4 a real plush tile from the owner's run keeps its whole fur cushion (real on-device Vision)")
+    func realPlushTile() async throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let url = root.appending(path: "fixtures/plush-tile-today.png")
+        let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
+        let raw = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let pack = Pack(
+            name: "plush", stylePrompt: "plush", referenceImageURL: nil, sizes: [64], removeBackground: true,
+            assets: [Asset(name: "today", prompt: "a sunrise", sizeOverride: nil)], id: UUID()
+        )
+        let result = try await BackgroundRemover().process(raw, asset: pack.assets[0], pack: pack)
+        let image = result.image
+        let w = image.width
+        // The yellow fur beside the sun and below the horizon, well inside the cushion, must survive.
+        for (x, y) in [(w * 18 / 100, w / 2), (w / 2, w * 80 / 100), (w * 82 / 100, w * 30 / 100), (w / 2, w / 2)] {
+            #expect(alpha(image, x, y) >= 247, "cushion pixel (\(x), \(y)) was cut away")
+        }
+        #expect(alpha(image, 2, 2) <= 8, "the corner outside the cushion should be transparent")
+    }
+
     @Test("image-playground-extender/15#AC3 no foreground found still keeps the background with the usual warning (06#AC4)")
     func noForegroundUnchanged() async throws {
         let result = try await remove(tile(), mask: nil)
