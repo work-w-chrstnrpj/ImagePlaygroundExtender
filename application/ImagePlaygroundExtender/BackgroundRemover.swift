@@ -62,7 +62,9 @@ struct BackgroundRemover: RawProcessing {
         // clear only that edge background instead, so the tile stays whole.
         let edge = try EdgeBackground(of: raw)
         guard edge.removedBeyondEdgeBackground(by: mask) > Self.cutIntoSubjectLimit else {
-            return ProcessedRaw(image: try Self.applying(mask, to: raw))
+            // Ticket 19: Vision's mask can bite ragged notches out of a tile's corners; put those bites back.
+            let healed = try edge.healingBites(in: mask, size: (raw.width, raw.height)) ?? mask
+            return ProcessedRaw(image: try Self.applying(healed, to: raw))
         }
         guard edge.clearedShare >= Self.minimumEdgeBackground else {
             return ProcessedRaw(image: try Self.opaque(raw), warning: Self.cutIntoSubjectKeptWarning)
@@ -120,17 +122,23 @@ struct EdgeBackground {
     let height: Int
     /// Row-major from the top-left, true where the pixel is plain edge background.
     let cleared: [Bool]
+    /// The analysed image as sRGB RGBA bytes, top row first (empty when built from `cleared` alone).
+    let pixels: [UInt8]
 
     /// Largest change per channel (0–255) between neighbouring background pixels, so soft gradients and shadows are followed.
     static let stepTolerance = 10
     /// Largest difference per channel (0–255) from the edge pixel the fill started from.
     static let seedTolerance = 48
 
-    init(width: Int, height: Int, cleared: [Bool]) {
+    init(width: Int, height: Int, cleared: [Bool], pixels: [UInt8] = []) {
         self.width = width
         self.height = height
         self.cleared = cleared
+        self.pixels = pixels
     }
+
+    /// Mask value (0–255) from which a pixel counts as fully kept when healing bites.
+    static let fullyKept: UInt8 = 250
 
     /// The fill runs on a copy at most this many pixels wide or high; the mask is stretched back (smoothly) when applied.
     static let analysisSize = 512
@@ -166,7 +174,68 @@ struct EdgeBackground {
                 stack.append(next)
             }
         }
-        self.init(width: width, height: height, cleared: cleared)
+        self.init(width: width, height: height, cleared: cleared, pixels: pixels)
+    }
+
+    /// Ticket 19: `mask` (grey, white = keep) with its bites into the subject put back, at `size`; nil when it has none.
+    /// A bite is a removed or partly removed patch that is not plain edge background and that the kept subject runs into smoothly:
+    /// the fill grows the kept area through such pixels with the same tolerances as the edge fill. A hard edge (a hole
+    /// in the subject, a shadow below it) stops the fill, so real cut-outs stay removed.
+    func healingBites(in mask: CGImage, size: (width: Int, height: Int)) throws -> CGImage? {
+        guard pixels.count == width * height * 4, let grey = Self.grey(mask, width: width, height: height) else { return nil }
+        // Only fully kept pixels start the fill; partly kept ones (Vision's soft bite edges) can be healed too.
+        var kept = grey.map { $0 >= Self.fullyKept }
+        var healed = [Bool](repeating: false, count: kept.count)
+        var seed = [Int32](repeating: -1, count: kept.count)
+        var stack: [Int] = []
+        func close(_ a: Int, _ b: Int, _ tolerance: Int) -> Bool {
+            abs(Int(pixels[a * 4]) - Int(pixels[b * 4])) <= tolerance
+                && abs(Int(pixels[a * 4 + 1]) - Int(pixels[b * 4 + 1])) <= tolerance
+                && abs(Int(pixels[a * 4 + 2]) - Int(pixels[b * 4 + 2])) <= tolerance
+        }
+        func neighbours(_ index: Int) -> [Int] {
+            let x = index % width, y = index / width
+            return [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
+                .filter { $0.0 >= 0 && $0.1 >= 0 && $0.0 < width && $0.1 < height }
+                .map { $0.1 * width + $0.0 }
+        }
+        for index in kept.indices where kept[index] && !cleared[index]
+            && neighbours(index).contains(where: { !kept[$0] && !cleared[$0] }) {
+            seed[index] = Int32(index)
+            stack.append(index)
+        }
+        var count = 0
+        while let index = stack.popLast() {
+            let origin = Int(seed[index])
+            for next in neighbours(index) where !kept[next] && !cleared[next] {
+                guard close(next, index, Self.stepTolerance), close(next, origin, Self.seedTolerance) else { continue }
+                kept[next] = true
+                healed[next] = true
+                seed[next] = Int32(origin)
+                stack.append(next)
+                count += 1
+            }
+        }
+        guard count > 0 else { return nil }
+        // Vision's mask at full size, lightened by the healed patches (stretched smoothly from the analysis size).
+        let patches = healed.map { $0 ? UInt8(255) : UInt8(0) }
+        guard let provider = CGDataProvider(data: Data(patches) as CFData),
+              let patchImage = CGImage(
+                width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: width,
+                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
+                provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent
+              ),
+              let context = CGContext(
+                data: nil, width: size.width, height: size.height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+              ) else { throw BackgroundRemover.Failure(reason: "could not heal the foreground mask") }
+        let bounds = CGRect(x: 0, y: 0, width: size.width, height: size.height)
+        context.interpolationQuality = .medium
+        context.draw(mask, in: bounds)
+        context.setBlendMode(.lighten)
+        context.draw(patchImage, in: bounds)
+        guard let result = context.makeImage() else { throw BackgroundRemover.Failure(reason: "could not heal the foreground mask") }
+        return result
     }
 
     /// Share of the image that is plain edge background.

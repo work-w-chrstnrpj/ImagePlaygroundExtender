@@ -13,6 +13,7 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 - Pack session against a scripted fake (failure, unavailable, cancel gate), `image-playground-extender/04#AC1-6` → `tests/ImagePlaygroundExtenderTests/PackSessionTests.swift`
 - Pick and export into temp folders, PNG sizes and colours read back from files, re-export with a counting fake, `image-playground-extender/05#AC1-7` → `tests/ImagePlaygroundExtenderTests/PackExportTests.swift`
 - Background removal with real on-device Vision (synthetic disc and flat images) and injected masks, alpha read back from PNGs, `image-playground-extender/06#AC1-4` → `tests/ImagePlaygroundExtenderTests/BackgroundRemovalTests.swift`
+- Tile corners: mask bites healed, ring holes kept, real cyberpunk `search` fixture with on-device Vision, `image-playground-extender/19#AC1-3` → `tests/ImagePlaygroundExtenderTests/TileCornerTests.swift`
 
 - Walking skeleton, PNG writer, unavailable error via a fake `ImageGenerating` (tests named `image-playground-extender/02#AC1`, `#AC2`, `#AC4`) → `tests/ImagePlaygroundExtenderTests/WalkingSkeletonTests.swift`
 - Reference image as an image concept, with and without (`07#AC1`, `07#AC2`) → `tests/ImagePlaygroundExtenderTests/ReferenceImageTests.swift`

@@ -43,7 +43,7 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 - Image Playground window fallback: presenter bridge (also Auto-accept polling, accept/skip), `WindowImageGenerator`, `FallbackGenerator` → `application/ImagePlaygroundExtender/ImagePlaygroundPresenter.swift`
 - Shows Apple's `ImagePlaygroundViewController` in its own window (second file importing `ImagePlayground`) → `application/ImagePlaygroundExtender/ImagePlaygroundWindow.swift`
 - Pack exporter (output folder, `_raw/`, resizing, oversize flags, `RawProcessing` hook) → `application/ImagePlaygroundExtender/PackExporter.swift`
-- Background removal (`BackgroundRemover`, `ForegroundMasking`, Vision masker) → `application/ImagePlaygroundExtender/BackgroundRemover.swift`
+- Background removal (`BackgroundRemover`, `ForegroundMasking`, Vision masker, `EdgeBackground` edge fill and bite healing) → `application/ImagePlaygroundExtender/BackgroundRemover.swift`
 - PNG writer → `application/ImagePlaygroundExtender/PNGWriter.swift`
 - Walking skeleton model (ticket 02) → `application/ImagePlaygroundExtender/WalkingSkeletonModel.swift`
 - Walking skeleton view (not in the window since ticket 04) → `application/ImagePlaygroundExtender/WalkingSkeletonView.swift`

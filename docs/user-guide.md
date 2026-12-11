@@ -68,7 +68,7 @@ Files go to `~/Pictures/ImagePlaygroundExtender/<Preset name>/`:
 - `<asset>-<size>.png`: each size, for example `sun-64.png` and `sun-128.png`.
 - `_raw/<asset>.png`: the full image Image Playground made. **Re-export from _raw** remakes the sizes from these, for example after you change Sizes.
 
-With **Remove background** on, Extender cuts out the subject. If the cut-out would remove part of the picture itself (this happens with icons drawn as a full tile, where the tile fills the image), Extender clears only the plain background around the edges instead, so the tile stays whole, and the export shows a warning.
+With **Remove background** on, Extender cuts out the subject. If the cut-out would remove part of the picture itself (this happens with icons drawn as a full tile, where the tile fills the image), Extender clears only the plain background around the edges instead, so the tile stays whole, and the export shows a warning. Small ragged bites the cut-out would take out of a tile's corners are filled back in.
 
 Presets can also be shared as files: **Import Pack JSON…** and **Export Pack JSON…** in the toolbar. The file format is in [pack-format.md](pack-format.md).
 
