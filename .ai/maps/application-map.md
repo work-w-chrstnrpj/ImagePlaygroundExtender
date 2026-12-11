@@ -21,6 +21,7 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 
 - Preset library state (Presets, selected draft, live validation, auto-save, session) → `application/ImagePlaygroundExtender/PresetLibraryModel.swift`
 - Preset storage (one `<id>.json` per Preset, import, export) → `application/ImagePlaygroundExtender/PresetStore.swift`
+- Daily limit and resume queue (ticket 18): limit stop and `onDailyLimit` → `application/ImagePlaygroundExtender/PackSession.swift`; kept Candidates `<Presets>/.images/<id>/<asset>/` → `application/ImagePlaygroundExtender/CandidateStore.swift`; queue file, retries, launch agent and `--resume-check` → `application/ImagePlaygroundExtender/ResumeQueue.swift`; time-out that counts toward the limit → `application/ImagePlaygroundExtender/ImagePlaygroundPresenter.swift`; banner → `application/ImagePlaygroundExtender/ResumeQueueView.swift`; MCP `resume_queue` → `application/ImagePlaygroundExtender/ControlHandler.swift`
 - Pack session: run, cancel, per-Asset state and Candidates, picks, export and re-export → `application/ImagePlaygroundExtender/PackSession.swift`
 
 ## Pack model and loading

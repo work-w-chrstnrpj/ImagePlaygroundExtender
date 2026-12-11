@@ -51,6 +51,18 @@ The window has your **Presets** on the left and the selected Preset's editor on 
 4. Each kept image becomes a **Candidate**. Want another option? **Generate another** for that Asset. Click a Candidate to **pick** it.
 5. **Export** writes the picked Candidates. **Auto-pick first** picks the first Candidate for any Asset you did not pick.
 
+Every image is kept on disk as soon as it arrives (in `~/Library/Application Support/ImagePlaygroundExtender/Presets/.images/`), so quitting Extender or restarting the Mac loses nothing: the Preset opens with its Candidates, picks and check marks.
+
+### When Apple's daily limit is reached
+
+Apple caps how many images Image Playground makes per day (the Image Playground app shares the same limit). Extender cannot read Image Playground's limit message, so it goes by what it sees: when it is accepting images itself (a resumed run, or an AI app's hands-off run) and two Assets in a row bring no image within 120 seconds, it takes that as the limit. It then stops instead of failing every Asset left, and a yellow bar at the top of the window says, for example, **Daily limit reached: 34 of 145 done. Next try at 14:00.** The Assets not made yet are kept in a queue:
+
+- When you click Done yourself and see the limit message, click **Cancel** in Extender; to queue the rest for later, let an AI app run it hands-off, or simply click **Generate** again after the limit resets (it makes only the missing Assets).
+- Extender tries again on its own every 2 hours (change it with **Try again every**). A try while the limit is still there costs one request; once the limit has reset, it carries on through the queue and accepts each image itself, because you may not be there.
+- **Resume now** tries at once, **Pause** stops the tries, **Clear** forgets the queue (images and check marks stay).
+- **Resume when Extender is closed**: turn this on and Extender is reopened in the background when a try is due, also after you quit it or restart the Mac. It installs a login item (a launch agent, `~/Library/LaunchAgents/local.ImagePlaygroundExtender.resume.plist`) that checks every 15 minutes; turning the switch off removes it.
+- A sleeping Mac (for example a closed MacBook) runs nothing; a try that fell due while it slept runs right after it wakes. The Mac must be logged in for Image Playground's window to appear.
+
 Files go to `~/Pictures/ImagePlaygroundExtender/<Preset name>/`:
 
 - `<asset>-<size>.png`: each size, for example `sun-64.png` and `sun-128.png`.
@@ -153,7 +165,8 @@ The AI can do what the window can: create, edit, duplicate, import and export Pr
 
 1. Remove Extender from each AI app: `claude mcp remove image-playground-extender -s user`, delete the `image-playground-extender` entry from Claude Desktop's config or Codex's `config.toml`.
 2. Quit Extender and move `/Applications/ImagePlaygroundExtender.app` to the Trash.
-3. Optional: your Presets are in `~/Library/Application Support/ImagePlaygroundExtender/` and your exports in `~/Pictures/ImagePlaygroundExtender/`. Keep or delete them.
+3. If you turned on **Resume when Extender is closed**, turn it off first (or delete `~/Library/LaunchAgents/local.ImagePlaygroundExtender.resume.plist`).
+4. Optional: your Presets are in `~/Library/Application Support/ImagePlaygroundExtender/` and your exports in `~/Pictures/ImagePlaygroundExtender/`. Keep or delete them.
 
 ## Troubleshooting
 
@@ -163,7 +176,8 @@ The AI can do what the window can: create, edit, duplicate, import and export Pr
 | `claude mcp list` says failed, or the toolbar never shows the AI | Check the path in the setup: the file `/Applications/ImagePlaygroundExtender.app/Contents/MacOS/ImagePlaygroundExtender` must exist. Start a new session after changing setup. |
 | The toolbar shows "No agent" while the AI is open | The AI app only starts Extender's helper when its session starts. Start a new session; if Extender was closed, the helper connects within 2 seconds of opening it. |
 | Generate is greyed out | The Preset has a problem; the editor shows which field. |
-| An Asset says "No image within 120s" | Image Playground refused or stalled on that prompt. Rephrase it and click **Generate**: it makes only the missing Assets. |
+| An Asset says "No image within 120s" | Image Playground refused or stalled on that prompt. Rephrase it and click **Generate**: it makes only the missing Assets. Two in a row count as the daily limit (see above). |
+| "Daily limit reached" | Apple's daily Image Playground limit; Extender cannot get around it. Leave the queue: Extender tries again on its own. |
 | Image Playground never opens, or says it is unavailable | Turn on Apple Intelligence and check that the Image Playground app works on its own. |
 | The Dock shows a plain icon | Quit Extender, reinstall with `ditto` as above, and open it again. Old copies of the app elsewhere on the Mac (for example Xcode builds) can confuse the Dock. |
 | A Preset cannot be deleted ("couldn't be removed") | Its file was already removed outside the app. Quit and reopen Extender. |

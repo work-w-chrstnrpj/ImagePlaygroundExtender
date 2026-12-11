@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SwiftUI
 
@@ -9,19 +10,25 @@ struct ContentView: View {
     @State private var control: ControlServer?
     /// Which agents are connected and what they are doing (toolbar).
     @State private var agentStatus = AgentStatus()
+    /// The queue of Assets Apple's daily limit stopped, tried again on a schedule (ticket 18).
+    @State private var resume: ResumeController
 
     /// Generation uses the silent model when macOS allows it, otherwise Apple's Image Playground window (ADR-0002).
     init() {
         let presenter = ImagePlaygroundPresenter()
         let generator = FallbackGenerator(primary: ImageCreatorGenerator(), fallback: WindowImageGenerator.live(presenter: presenter))
         _presenter = State(initialValue: presenter)
-        let library = PresetLibraryModel(store: PresetStore(folder: Self.presetsFolder), generator: generator)
+        let store = PresetStore(folder: Self.presetsFolder)
+        let library = PresetLibraryModel(store: store, generator: generator)
         _library = State(initialValue: library)
+        let resume = ResumeController(library: library, queueFile: store.resumeQueueFile)
+        _resume = State(initialValue: resume)
         if !Self.isTestHost {
             let primary = ImageCreatorGenerator()
             let handler = ControlHandler(
                 library: library, candidateFolder: ControlHandler.defaultCandidateFolder, presenter: presenter,
-                mode: { (try? await primary.checkAvailability()) != nil ? "batch" : "image-playground-window" }
+                mode: { (try? await primary.checkAvailability()) != nil ? "batch" : "image-playground-window" },
+                resume: resume
             )
             let status = AgentStatus()
             _agentStatus = State(initialValue: status)
@@ -34,6 +41,11 @@ struct ContentView: View {
 
     var body: some View {
         PresetLibraryView(model: library)
+            .safeAreaInset(edge: .top) {
+                ResumeQueueView(controller: resume, agent: .live)
+                    .padding(.horizontal, 12)
+                    .padding(.top, resume.queues.isEmpty ? 0 : 8)
+            }
             .frame(minWidth: 760, minHeight: 560)
             .imagePlaygroundWindow(presenter)
             .toolbar {
@@ -43,6 +55,18 @@ struct ContentView: View {
                 do { try control?.start() } catch {
                     FileHandle.standardError.write(Data("Agent control socket not started: \(error.localizedDescription)\n".utf8))
                 }
+            }
+            .task {
+                // Try a due queue at launch (also when the launch agent opened the app), then once a minute.
+                guard !Self.isTestHost else { return }
+                while !Task.isCancelled {
+                    await resume.tick()
+                    try? await Task.sleep(for: .seconds(60))
+                }
+            }
+            .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in
+                guard !Self.isTestHost else { return }
+                Task { await resume.didWake() }
             }
     }
 

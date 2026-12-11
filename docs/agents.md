@@ -51,7 +51,8 @@ Check: ask the agent "list my Image Playground Extender presets".
 | `select_preset`, `duplicate_preset`, `delete_preset` | As the window's sidebar and toolbar. |
 | `import_pack_file`, `export_pack_file` | Read or write a Pack JSON file (absolute paths). |
 | `generate` | Start the run. It makes only the Assets that are not marked generated and keeps the others' Candidates and picks. An Asset is marked once it has images (made now, added with `add_images`, or found in the Pack's `_raw/` folder when the Preset opens) or when you call `set_generated_mark`. It is refused when every Asset is marked. `all: true` remakes every Asset and ignores the marks. The reply lists the Assets it will make. `autoAccept: true` makes it hands-off (see below). |
-| `get_run_status` | Mode (batch or Image Playground window), output folder, name warning, the open window, the queue, each Asset's state and Candidates as PNG file paths. `waitSeconds` (up to 50) waits for the run to end. |
+| `get_run_status` | Mode (batch or Image Playground window), output folder, name warning, the open window, the queue, each Asset's state and Candidates as PNG file paths, `resumeQueue` (the Assets Apple's daily limit stopped, per Preset: `assetsLeft`, `nextTry`, `paused`, `summary`) and `retryMinutes`. `waitSeconds` (up to 50) waits for the run to end. |
+| `resume_queue` | `id` (optional Preset id). Tries a `resumeQueue` entry now instead of waiting for `nextTry`. The run accepts each image itself; if the limit is still there it stops after one request and the queue stays with a later `nextTry`. Refused when there is no queue. |
 | `accept_image`, `skip_asset` | Press Done in the open Image Playground window, or close it and skip that Asset. |
 | `set_generated_mark` | `asset`, `checked`. Turns an Asset's "generated" check mark on or off; `get_run_status` reports it as `checked` per Asset. `true` makes `generate` skip an Asset that has no image; `false` makes it make an Asset again. Marks are saved with the Preset. |
 | `add_images` | `paths`: absolute paths of image files or folders. Each file named after an Asset (`home.png`, or `home-256.png` from an export; the plain name wins) becomes that Asset's Candidate, is picked when it is the first, and marks the Asset. A folder with `_raw/` is read from that. Reports `added` and `notAdded`. Nothing is written to the output folder until `export`. |
@@ -69,6 +70,10 @@ Each image Image Playground makes has to be accepted (its Done button) to become
 - **Fully autonomous**: `generate` / `generate_another` with `autoAccept: true`. Extender presses Done itself on the first image shown. An Asset with no image within 120 seconds (a refused prompt, a stall) is marked failed and the run continues. If Extender cannot find Done (for example after a macOS update changed the window), that Asset waits for you and `get_run_status` says so in `window.note`.
 
 The Image Playground window stays visible while it works.
+
+## Apple's daily limit
+
+Apple caps how many images Image Playground makes per day, for Extender and the Image Playground app alike; Extender cannot get around it. Extender cannot read Image Playground's limit message (it is drawn by Apple's own process), so with `autoAccept: true` two Assets in a row with no image within 120 seconds count as the limit: the run stops instead of failing every Asset left. Those Assets go back to pending and into `resumeQueue` in `get_run_status`. Extender tries again by itself every `retryMinutes` (2 hours unless the owner changes it), accepting the images itself, until the queue is made; call `resume_queue` to try at once. Every image a run makes is kept on disk as it arrives, so quitting Extender loses nothing.
 
 ## Example 1: describe it, the agent organises it
 

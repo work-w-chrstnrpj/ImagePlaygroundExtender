@@ -22,6 +22,8 @@ final class PresetLibraryModel {
     /// The run for the selected Preset. Kept (with its Candidates) while an edit makes the draft invalid;
     /// nil only when the selected draft has never been valid.
     private(set) var session: PackSession?
+    /// Called when the selected Preset's run stops at Apple's daily limit: the Preset and the Assets it did not make (ticket 18).
+    var onDailyLimit: (@MainActor (_ preset: PackDraft, _ assetsLeft: [String]) -> Void)?
 
     private let store: PresetStore
     private let generator: any ImageGenerating
@@ -229,8 +231,14 @@ final class PresetLibraryModel {
             } else {
                 let created = PackSession(
                     pack: valid, generator: generator, outputRoot: outputRoot, exporter: exporter,
-                    marksFile: store.marksFile(for: draft.id)
+                    marksFile: store.marksFile(for: draft.id),
+                    candidateStore: CandidateStore(folder: store.imagesFolder(for: draft.id))
                 )
+                let presetID = draft.id
+                created.onDailyLimit = { [weak self] left in
+                    guard let self, let preset = presets.first(where: { $0.id == presetID }) else { return }
+                    onDailyLimit?(preset, left)
+                }
                 // Images exported earlier count as generated (ticket 17).
                 created.loadEarlierExports()
                 session = created

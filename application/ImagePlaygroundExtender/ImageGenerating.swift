@@ -46,6 +46,10 @@ enum ImageGenerationError: Error, Equatable {
     case backgroundForbidden
     case cancelled
     case failed(String)
+    /// Apple's daily Image Playground limit was reached (its window said so); try again later (ticket 18).
+    case dailyLimit
+    /// No image arrived within the Auto-accept time limit; the reason says how long was waited.
+    case timedOut(String)
 }
 
 extension ImageGenerationError: LocalizedError {
@@ -57,8 +61,10 @@ extension ImageGenerationError: LocalizedError {
             "Image generation was refused because the app is not in the foreground."
         case .cancelled:
             "Image generation was cancelled."
-        case .failed(let reason):
+        case .failed(let reason), .timedOut(let reason):
             "Image generation failed: \(reason)"
+        case .dailyLimit:
+            "Apple's daily Image Playground limit was reached. Extender can try again later."
         }
     }
 }

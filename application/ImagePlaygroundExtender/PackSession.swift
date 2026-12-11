@@ -58,6 +58,12 @@ final class PackSession {
     /// false makes Generate remake it though it has images. An Asset without an entry is checked when it has images.
     private var manualMarks: [Asset.ID: Bool] = [:]
     private let marksFile: URL?
+    /// Where Candidates are kept on disk as they arrive (ticket 18#AC2); nil keeps them in memory only.
+    private let candidateStore: CandidateStore?
+    /// Called when a run stops at Apple's daily limit, with the names of the Assets it did not make (ticket 18#AC3).
+    var onDailyLimit: (@MainActor ([String]) -> Void)?
+    /// How many Assets in a row with no image in time count as the daily limit, when the window's message was not seen.
+    static let timeOutsMeaningLimit = 2
 
     /// Export the first Candidate of every Asset the owner did not pick.
     var autoPickFirst = false
@@ -78,14 +84,22 @@ final class PackSession {
         generator: any ImageGenerating,
         outputRoot: URL = PackExporter.defaultOutputRoot,
         exporter: PackExporter = PackExporter(),
-        marksFile: URL? = nil
+        marksFile: URL? = nil,
+        candidateStore: CandidateStore? = nil
     ) {
         self.pack = pack
         self.generator = generator
         self.outputRoot = outputRoot
         self.exporter = exporter
         self.marksFile = marksFile
+        self.candidateStore = candidateStore
         manualMarks = Self.readMarks(from: marksFile).filter { mark in pack.assets.contains { $0.id == mark.key } }
+        // Candidates kept from earlier sessions come back with their picks (ticket 18#AC2).
+        for asset in pack.assets {
+            guard let kept = candidateStore?.load(asset), !kept.candidates.isEmpty else { continue }
+            states[asset.id] = .done(kept.candidates)
+            if let pick = kept.pick { picks[asset.id] = pick }
+        }
     }
 
     /// Uses `newPack` from now on (an edit in the window). Candidates and picks are kept for every Asset whose
@@ -99,6 +113,7 @@ final class PackSession {
         }.map(\.id))
         states = states.filter { unchanged.contains($0.key) }
         picks = picks.filter { unchanged.contains($0.key) }
+        for asset in pack.assets where !unchanged.contains(asset.id) { candidateStore?.remove(asset.name) }
         // A mark the owner set on an Asset that is still there stays (ticket 17#AC5); an automatic mark goes with the images,
         // and a "make it again" choice goes with the Asset's old prompt.
         let remaining = Set(newPack.assets.map(\.id))
@@ -261,6 +276,8 @@ final class PackSession {
         let existing = candidates(for: asset)
         states[asset.id] = .done(existing + [candidate])
         if existing.isEmpty { picks[asset.id] = candidate.id }
+        candidateStore?.save(existing + [candidate], for: asset)
+        if existing.isEmpty { candidateStore?.savePick(candidate.id, for: asset) }
         imagesArrived(for: asset)
     }
 
@@ -281,6 +298,7 @@ final class PackSession {
     func pick(_ candidate: Candidate, for asset: Asset) {
         guard candidates(for: asset).contains(candidate) else { return }
         picks[asset.id] = candidate.id
+        candidateStore?.savePick(candidate.id, for: asset)
     }
 
     /// The Candidate the owner picked for `asset`, if any.
@@ -369,8 +387,9 @@ final class PackSession {
     /// Generates Candidates for `assetsToGenerate` (or every Asset when `all`) in order and returns when the run ends.
     /// Assets not in the run keep their Candidates and picks. Does nothing if a run is already going.
     /// `autoAccept` (set by an agent, ADR-0004) has Extender accept each Image Playground image itself.
-    func run(autoAccept: Bool = false, all: Bool = false) async {
-        await perform { [self] in await generateAll(autoAccept: autoAccept, all: all) }
+    /// `only` limits the run to the Assets with those names (a resumed queue, ticket 18); checked ones are still left alone.
+    func run(autoAccept: Bool = false, all: Bool = false, only: [String]? = nil) async {
+        await perform { [self] in await generateAll(autoAccept: autoAccept, all: all, only: only) }
     }
 
     /// Whether "Generate another" can run for `asset` now: no run going and the Asset has finished.
@@ -416,10 +435,11 @@ final class PackSession {
         runTask?.cancel()
     }
 
-    private func generateAll(autoAccept: Bool, all: Bool) async {
+    private func generateAll(autoAccept: Bool, all: Bool, only: [String]?) async {
         // The run keeps the Pack and the Asset list it started with; edits made meanwhile apply to the next run.
         let pack = self.pack
-        let targets = all ? pack.assets : assetsToGenerate
+        var targets = all ? pack.assets : assetsToGenerate
+        if let only { targets = targets.filter { only.contains($0.name) } }
         guard !targets.isEmpty else {
             message = "Every Asset is marked generated, so there is nothing to make. Turn a mark off, or use Regenerate all, to make images again."
             return
@@ -435,8 +455,10 @@ final class PackSession {
         for asset in targets {
             states[asset.id] = nil
             picks[asset.id] = nil
+            candidateStore?.remove(asset.name)
         }
         queue = targets
+        var timedOut: [Asset] = []
         for asset in targets {
             defer { queue.removeAll { $0.id == asset.id } }
             if Task.isCancelled {
@@ -459,10 +481,32 @@ final class PackSession {
             } catch .cancelled {
                 // Cancelled without a run Cancel: the owner closed the Image Playground window, so skip this Asset.
                 setState(Task.isCancelled ? .cancelled : .skipped, for: asset)
+            } catch .dailyLimit where !Task.isCancelled {
+                stopAtDailyLimit(left: [asset] + queue.filter { $0.id != asset.id })
+                return
+            } catch .timedOut(let reason) where !Task.isCancelled {
+                timedOut.append(asset)
+                if timedOut.count >= Self.timeOutsMeaningLimit {
+                    // Assets in a row with no image: most likely the limit, with its message not seen (ticket 18#AC1).
+                    stopAtDailyLimit(left: timedOut + queue.filter { $0.id != asset.id })
+                    return
+                }
+                setState(.failed(ImageGenerationError.timedOut(reason).localizedDescription), for: asset)
+                continue
             } catch {
                 setState(Task.isCancelled ? .cancelled : .failed(error.localizedDescription), for: asset)
             }
+            timedOut = []
         }
+    }
+
+    /// Ends the run at Apple's daily limit (ticket 18#AC3): the Assets in `left` go back to pending, the run says how far
+    /// it got, and `onDailyLimit` gets their names so they can be tried again later.
+    private func stopAtDailyLimit(left: [Asset]) {
+        for asset in left { setState(.pending, for: asset) }
+        let done = pack.assets.filter(isChecked).count
+        message = "Apple's daily image limit was reached: \(done) of \(pack.assets.count) Assets done."
+        onDailyLimit?(left.map(\.name))
     }
 
     private func generateExtra(for asset: Asset, autoAccept: Bool) async {
@@ -484,6 +528,9 @@ final class PackSession {
     private func setState(_ state: AssetRunState, for asset: Asset) {
         guard isCurrent(asset) else { return }
         states[asset.id] = state
-        if case .done = state { imagesArrived(for: asset) }
+        if case .done(let candidates) = state {
+            candidateStore?.save(candidates, for: asset)
+            imagesArrived(for: asset)
+        }
     }
 }

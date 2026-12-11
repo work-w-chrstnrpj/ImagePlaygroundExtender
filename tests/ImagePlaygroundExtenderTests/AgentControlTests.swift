@@ -236,7 +236,7 @@ struct AgentRunTests {
             "get_pack_format", "list_presets", "get_preset", "create_preset", "update_preset", "select_preset",
             "delete_preset", "generate", "get_run_status", "cancel_run", "generate_another", "pick_candidate",
             "export", "reexport", "duplicate_preset", "import_pack_file", "export_pack_file", "edit_preset",
-            "accept_image", "skip_asset", "set_generated_mark", "add_images",
+            "accept_image", "skip_asset", "set_generated_mark", "add_images", "resume_queue",
         ])
         let schemaText = ControlTools.all.map { "\($0.inputSchema)" }.joined()
         #expect(!schemaText.contains("base64"))
@@ -494,7 +494,7 @@ struct AutoAcceptTests {
         let result = await Task { () async -> ImageGenerationError? in
             do throws(ImageGenerationError) { _ = try await presenter.image(for: request); return nil } catch { return error }
         }.value
-        #expect(result == .failed("No image within 0.4s"))
+        #expect(result == .timedOut("No image within 0.4s"))
         #expect(presenter.current == nil)
     }
 

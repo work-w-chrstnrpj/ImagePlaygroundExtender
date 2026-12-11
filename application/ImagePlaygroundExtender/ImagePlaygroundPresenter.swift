@@ -85,8 +85,10 @@ final class ImagePlaygroundPresenter {
         return true
     }
 
-    /// Auto-accept: presses Done as soon as it is enabled; fails the Asset after `autoAcceptTimeout`; if Done is not
-    /// found within `doneSearchGrace`, stops and leaves the window to the owner with a `note`.
+    /// Auto-accept: presses Done as soon as it is enabled; fails the Asset with `.timedOut` after `autoAcceptTimeout`
+    /// (two in a row count as Apple's daily limit, ticket 18); if Done is not found within `doneSearchGrace`, stops and
+    /// leaves the window to the owner with a `note`. Apple's limit message is drawn in its out-of-process view and is not
+    /// readable from here (ticket 18 probe), so the time-out is how the limit shows.
     private func autoAccept(_ id: UUID) async {
         let clock = ContinuousClock()
         let start = clock.now
@@ -105,7 +107,7 @@ final class ImagePlaygroundPresenter {
             }
             if clock.now - start >= autoAcceptTimeout {
                 let seconds = Double(autoAcceptTimeout.components.seconds) + Double(autoAcceptTimeout.components.attoseconds) / 1e18
-                finish(.failure(.failed("No image within \(seconds.formatted(.number.precision(.fractionLength(0...1))))s")))
+                finish(.failure(.timedOut("No image within \(seconds.formatted(.number.precision(.fractionLength(0...1))))s")))
                 return
             }
             do { try await Task.sleep(for: pollInterval) } catch { return }

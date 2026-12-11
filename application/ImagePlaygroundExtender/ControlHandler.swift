@@ -12,6 +12,8 @@ final class ControlHandler {
     private let presenter: ImagePlaygroundPresenter?
     /// "batch" when the silent model is usable, "image-playground-window" otherwise.
     private let mode: @MainActor () async -> String
+    /// The queue of Assets the daily limit stopped (ticket 18); nil when there is none to report.
+    private let resume: ResumeController?
     /// Runs started by a tool that may not have set `isRunning` yet.
     private var workInFlight = 0
 
@@ -19,8 +21,10 @@ final class ControlHandler {
         library: PresetLibraryModel,
         candidateFolder: URL,
         presenter: ImagePlaygroundPresenter? = nil,
-        mode: @escaping @MainActor () async -> String = { "unknown" }
+        mode: @escaping @MainActor () async -> String = { "unknown" },
+        resume: ResumeController? = nil
     ) {
+        self.resume = resume
         self.library = library
         self.candidateFolder = candidateFolder
         self.presenter = presenter
@@ -76,6 +80,7 @@ final class ControlHandler {
         case "pick_candidate": return try pick(arguments)
         case "set_generated_mark": return try setGeneratedMark(arguments)
         case "add_images": return try addImages(arguments)
+        case "resume_queue": return try resumeQueue(arguments)
         case "export": return try await export(arguments, again: false)
         case "reexport": return try await export(arguments, again: true)
         default: throw Failure("Unknown tool \(tool)")
@@ -323,6 +328,37 @@ final class ControlHandler {
         ])
     }
 
+    /// Tries a queue the daily limit stopped now (ticket 18#AC7): the given Preset's, else the first.
+    private func resumeQueue(_ arguments: JSONValue) throws -> JSONValue {
+        guard let resume else { throw Failure("Resuming is not available here.") }
+        let wanted = arguments["id"]?.stringValue.flatMap(UUID.init(uuidString:))
+        guard let queue = resume.queues.first(where: { wanted == nil || $0.presetID == wanted }) else {
+            throw Failure("No queue to resume: no run has stopped at Apple's daily limit.")
+        }
+        guard library.session?.isRunning != true, workInFlight == 0 else { throw Failure("A run is already going. Call get_run_status or cancel_run.") }
+        track { await resume.resumeNow(presetID: queue.presetID) }
+        return .object([
+            "started": .bool(true),
+            "preset": .string(queue.presetName),
+            "assets": .array(queue.assets.map(JSONValue.string)),
+            "note": .string("Extender accepts each image itself. If Apple's limit is still reached the queue stays with a later next try. Call get_run_status with waitSeconds."),
+        ])
+    }
+
+    private func queueStatus() -> JSONValue {
+        guard let resume else { return .array([]) }
+        return .array(resume.queues.map { queue in
+            .object([
+                "preset": .string(queue.presetName),
+                "id": .string(queue.presetID.uuidString),
+                "assetsLeft": .array(queue.assets.map(JSONValue.string)),
+                "nextTry": .string(queue.nextTry.ISO8601Format()),
+                "paused": .bool(queue.paused),
+                "summary": .string(resume.summary(of: queue)),
+            ])
+        })
+    }
+
     private func track(_ work: @escaping @MainActor () async -> Void) {
         workInFlight += 1
         Task { @MainActor in
@@ -377,6 +413,8 @@ final class ControlHandler {
             "queue": .array(session.queue.map { .string($0.name) }),
             "message": session.message.map(JSONValue.string) ?? .null,
             "autoPickFirst": .bool(session.autoPickFirst),
+            "resumeQueue": queueStatus(),
+            "retryMinutes": resume.map { .number(Double($0.retryMinutes)) } ?? .null,
             "assets": .array(pack.assets.map { assetStatus($0, in: session) }),
         ])
     }

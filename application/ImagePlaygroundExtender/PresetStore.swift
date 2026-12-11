@@ -47,6 +47,7 @@ struct PresetStore: Sendable {
     func delete(id: UUID) throws {
         try FileManager.default.removeItem(at: url(for: id))
         try? FileManager.default.removeItem(at: marksFile(for: id))
+        try? FileManager.default.removeItem(at: imagesFolder(for: id))
     }
 
     /// Saves a copy of `draft` under a new id, named `<name> copy` (or `<name> copy 2`, ...), and returns it.
@@ -97,6 +98,16 @@ struct PresetStore: Sendable {
     /// Where a Preset's check marks are kept (ticket 17): `<folder>/.marks/<id>.json`, beside the Preset files but not listed with them.
     func marksFile(for id: UUID) -> URL {
         folder.appending(path: ".marks", directoryHint: .isDirectory).appending(path: "\(id.uuidString).json")
+    }
+
+    /// Where the Candidates of Preset `id` are kept on disk (ticket 18#AC2).
+    func imagesFolder(for id: UUID) -> URL {
+        folder.appending(path: ".images", directoryHint: .isDirectory).appending(path: id.uuidString, directoryHint: .isDirectory)
+    }
+
+    /// The saved queue of Assets stopped by the daily limit (ticket 18#AC3).
+    var resumeQueueFile: URL {
+        folder.appending(path: ".resume-queue.json")
     }
 
     private func url(for id: UUID) -> URL {
