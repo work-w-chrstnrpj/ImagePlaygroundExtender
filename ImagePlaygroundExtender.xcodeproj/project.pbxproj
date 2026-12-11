@@ -22,12 +22,12 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		A10000000000000000000040 /* ImagePlaygroundExtender */ = {
+		A10000000000000000000040 /* application/ImagePlaygroundExtender */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = application/ImagePlaygroundExtender;
 			sourceTree = SOURCE_ROOT;
 		};
-		A10000000000000000000041 /* ImagePlaygroundExtenderTests */ = {
+		A10000000000000000000041 /* tests/ImagePlaygroundExtenderTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = tests/ImagePlaygroundExtenderTests;
 			sourceTree = SOURCE_ROOT;
@@ -55,8 +55,8 @@
 		A10000000000000000000060 = {
 			isa = PBXGroup;
 			children = (
-				A10000000000000000000040 /* ImagePlaygroundExtender */,
-				A10000000000000000000041 /* ImagePlaygroundExtenderTests */,
+				A10000000000000000000040 /* application/ImagePlaygroundExtender */,
+				A10000000000000000000041 /* tests/ImagePlaygroundExtenderTests */,
 				A10000000000000000000061 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -86,7 +86,7 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				A10000000000000000000040 /* ImagePlaygroundExtender */,
+				A10000000000000000000040 /* application/ImagePlaygroundExtender */,
 			);
 			name = ImagePlaygroundExtender;
 			productName = ImagePlaygroundExtender;
@@ -107,7 +107,7 @@
 				A10000000000000000000011 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				A10000000000000000000041 /* ImagePlaygroundExtenderTests */,
+				A10000000000000000000041 /* tests/ImagePlaygroundExtenderTests */,
 			);
 			name = ImagePlaygroundExtenderTests;
 			productName = ImagePlaygroundExtenderTests;
@@ -244,6 +244,7 @@
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDDEN_SYMBOLS_IN_SYMBOL_TABLE = NO;
 				CURRENT_PROJECT_VERSION = 1;
+				"DEVELOPMENT_TEAM[sdk=macosx*]" = LMHJKZ2N43;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -253,6 +254,7 @@
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = local.ImagePlaygroundExtender;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 6.0;
 			};
@@ -266,6 +268,7 @@
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDDEN_SYMBOLS_IN_SYMBOL_TABLE = NO;
 				CURRENT_PROJECT_VERSION = 1;
+				"DEVELOPMENT_TEAM[sdk=macosx*]" = LMHJKZ2N43;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -275,6 +278,7 @@
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = local.ImagePlaygroundExtender;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 6.0;
 			};

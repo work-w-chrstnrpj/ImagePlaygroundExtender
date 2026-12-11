@@ -46,7 +46,8 @@ The window has your **Presets** on the left and the selected Preset's editor on 
    - **Reference image** (optional): a picture every image should follow.
    - **Assets**: one row per image, each with a name (`sun`) and a prompt (`a smiling sun`). An Asset can have its own sizes.
 3. **Generate**. Extender opens Apple's Image Playground window for one Asset at a time. When you like the image, click **Done** in that window to keep it, or close it to skip that Asset. Extender then moves to the next Asset.
-   Generate only makes the Assets that have no image yet, so after you add an Asset or change one prompt it reads **Generate 1 missing** and keeps the images you already have. When every Asset has images, Generate makes them all again. **Regenerate all** always makes every Asset again, for example after you change the Style prompt.
+   Every Asset has a check mark. Generate only makes the Assets that are not checked, so after you add an Asset or change one prompt it reads **Generate 1 missing** and keeps the images you already have. An Asset is checked on its own when it has an image; click the mark to turn it on (skip this Asset) or off (make it again). When every Asset is checked, Generate does nothing. **Regenerate all** always makes every Asset again, ignoring the marks, for example after you change the Style prompt.
+   **Add images…** adds images you made earlier: pick files or a folder named after the Assets (`home.png`, or `home-256.png` from an export). Each becomes that Asset's Candidate and checks it. Images already exported to the Preset's `_raw/` folder are picked up when the Preset opens.
 4. Each kept image becomes a **Candidate**. Want another option? **Generate another** for that Asset. Click a Candidate to **pick** it.
 5. **Export** writes the picked Candidates. **Auto-pick first** picks the first Candidate for any Asset you did not pick.
 

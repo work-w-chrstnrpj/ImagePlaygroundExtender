@@ -205,7 +205,7 @@ struct PackSessionTests {
         #expect(before.count == 4)
 
         switching.switchOver()
-        await session.run()
+        await session.run(all: true)   // every Asset is checked (ticket 17), so a re-run is Regenerate all
 
         #expect(session.message == ImageGenerationError.unavailable.localizedDescription)
         #expect(session.candidates(for: pack.assets[0]) == before)

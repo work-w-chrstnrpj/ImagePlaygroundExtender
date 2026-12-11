@@ -75,7 +75,7 @@ struct GenerateMissingTests {
         #expect(session.candidates(for: session.pack.assets[0]).count == 1)
     }
 
-    @Test("image-playground-extender/14#AC2 when every Asset has Candidates, Generate remakes all of them and clears the picks")
+    @Test("image-playground-extender/14#AC2 Regenerate all remakes every Asset that has Candidates and clears the picks (plain Generate does nothing then: ticket 17)")
     func remakesAllWhenNothingMissing() async throws {
         let generator = RecordingGenerator()
         let session = PackSession(pack: pack(three), generator: generator)
@@ -83,9 +83,9 @@ struct GenerateMissingTests {
         let home = session.pack.assets[0]
         let before = session.candidates(for: home)
         session.pick(try #require(before.first), for: home)
-        #expect(session.assetsToGenerate.count == 3)
+        #expect(session.assetsToGenerate.isEmpty)
         generator.reset()
-        await session.run()
+        await session.run(all: true)
         #expect(generator.prompts == ["a house", "a gear", "a bolt"])
         #expect(session.candidates(for: home) != before)
         #expect(session.selectedCandidate(for: home) == nil)
@@ -108,7 +108,7 @@ struct GenerateMissingTests {
         let session = PackSession(pack: pack(three), generator: RecordingGenerator())
         #expect(RunView(session: session).generateTitle == "Generate")
         await session.run()
-        #expect(RunView(session: session).generateTitle == "Generate")
+        #expect(RunView(session: session).generateTitle == "All marked generated")
         session.update(pack: pack([("home", "a house"), ("gear", "a cog wheel"), ("bolt", "a lightning bolt")]))
         #expect(RunView(session: session).generateTitle == "Generate 2 missing")
         _ = RunView(session: session).body
@@ -186,7 +186,7 @@ struct GenerateMissingAgentTests {
     @Test("image-playground-extender/14#AC3 the generate tool says what it makes and offers all")
     func toolDescription() throws {
         let tool = try #require(ControlTools.all.first { $0.name == "generate" })
-        #expect(tool.description.contains("no Candidates yet"))
+        #expect(tool.description.contains("not marked generated"))
         #expect(tool.inputSchema["properties"]?["all"] != nil)
     }
 
@@ -208,7 +208,7 @@ struct GenerateMissingAgentTests {
         let agents = try String(contentsOf: root.appending(path: "docs/agents.md"), encoding: .utf8)
         let guide = try String(contentsOf: root.appending(path: "docs/user-guide.md"), encoding: .utf8)
         #expect(agents.contains("all: true"))
-        #expect(agents.contains("no Candidates yet"))
+        #expect(agents.contains("not marked generated"))
         #expect(guide.contains("Regenerate all"))
         #expect(guide.contains("missing"))
     }

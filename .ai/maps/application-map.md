@@ -14,7 +14,8 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 - Root window content (Preset library) → `application/ImagePlaygroundExtender/ContentView.swift`
 - Preset sidebar and toolbar: new, duplicate, delete, Import/Export Pack JSON… → `application/ImagePlaygroundExtender/PresetLibraryView.swift`
 - Pack editor form (fields, Assets, inline error) above the run view → `application/ImagePlaygroundExtender/PackEditorView.swift`
-- Run view: Generate, Cancel, per-Asset Candidate grid, pick, Export, Re-export, result → `application/ImagePlaygroundExtender/RunView.swift`
+- Run view: Generate, Cancel, per-Asset check mark and Candidate grid, pick, Add images, Export, Re-export, result → `application/ImagePlaygroundExtender/RunView.swift`
+- Check marks and earlier images (ticket 17): `isChecked`/`setChecked`, `addImages`, `loadEarlierExports` → `application/ImagePlaygroundExtender/PackSession.swift`; marks file `<Presets>/.marks/<id>.json` → `PresetStore.marksFile(for:)`
 
 ## State
 

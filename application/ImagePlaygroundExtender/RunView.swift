@@ -1,4 +1,6 @@
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Run a loaded Pack: Generate and Cancel, then per Asset a grid of Candidates (click to pick), progress or the error;
 /// Auto-pick first, Export and Re-export from `_raw/`, and the last export's result.
@@ -10,7 +12,23 @@ struct RunView: View {
     /// "Generate", or "Generate 2 missing" when the next run makes only some of the Assets (ticket 14).
     var generateTitle: String {
         let count = session.assetsToGenerate.count
-        return session.isRunning || count == session.pack.assets.count ? "Generate" : "Generate \(count) missing"
+        if session.isRunning || count == session.pack.assets.count { return "Generate" }
+        return count == 0 ? "All marked generated" : "Generate \(count) missing"
+    }
+
+    /// What the last "Add images…" did, shown under the buttons until the next one.
+    @State private var addResult: PackSession.AddImagesResult?
+
+    private func addImages() {
+        let panel = NSOpenPanel()
+        panel.title = "Add images"
+        panel.message = "Choose image files, or a folder, named after the Assets (home.png, home-256.png)."
+        panel.allowsMultipleSelection = true
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowedContentTypes = [.png, .jpeg, .heic, .folder]
+        guard panel.runModal() == .OK else { return }
+        addResult = session.addImages(from: panel.urls)
     }
 
     var body: some View {
@@ -23,6 +41,9 @@ struct RunView: View {
                 Button("Regenerate all") { session.start(all: true) }
                     .disabled(!packIsValid || session.isRunning || !session.hasCandidates)
                     .help("Makes new images for every Asset, replacing the ones it has.")
+                Button("Add images…") { addImages() }
+                    .disabled(session.isRunning)
+                    .help("Adds images made earlier to the Assets they are named after (home.png, or home-256.png from an export), and marks those Assets as generated.")
                 Button("Cancel") { session.cancel() }
                     .disabled(!session.isRunning)
                     .keyboardShortcut(".")
@@ -47,6 +68,14 @@ struct RunView: View {
             if let result = session.exportResult {
                 ExportResultView(result: result)
             }
+            if let addResult {
+                Text("Added \(addResult.added.count) image(s)"
+                    + (addResult.notAdded.isEmpty ? "." : "; not added: \(addResult.notAdded.joined(separator: ", ")).")
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+            }
             if let message = session.message {
                 Label(message, systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.red)
@@ -65,6 +94,8 @@ struct RunView: View {
                             exporting: session.candidateToExport(for: asset),
                             generatingMore: session.generatingMore == asset.id,
                             canGenerateMore: packIsValid && session.canGenerateMore(for: asset),
+                            checked: session.isChecked(asset),
+                            setChecked: { session.setChecked($0, for: asset) },
                             pick: { session.pick($0, for: asset) },
                             generateMore: { session.startGeneratingMore(for: asset) }
                         )
@@ -83,6 +114,9 @@ private struct AssetRunRow: View {
     let exporting: Candidate?
     let generatingMore: Bool
     let canGenerateMore: Bool
+    /// Generate leaves this Asset alone (ticket 17); automatic when it has images, or set by the owner.
+    let checked: Bool
+    let setChecked: (Bool) -> Void
     let pick: (Candidate) -> Void
     let generateMore: () -> Void
 
@@ -91,6 +125,14 @@ private struct AssetRunRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
+                Button { setChecked(!checked) } label: {
+                    Image(systemName: checked ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(checked ? Color.green : Color.secondary)
+                }
+                .buttonStyle(.plain)
+                .help(checked ? "Marked generated: Generate skips this Asset. Click to make it again next time." : "Not generated: Generate makes this Asset. Click to mark it generated and skip it.")
+                .accessibilityLabel(checked ? "\(asset.name) is marked generated" : "\(asset.name) is not marked generated")
+                .accessibilityAddTraits(.isToggle)
                 Text(asset.name).font(.headline)
                 if generatingMore {
                     ProgressView().controlSize(.small)

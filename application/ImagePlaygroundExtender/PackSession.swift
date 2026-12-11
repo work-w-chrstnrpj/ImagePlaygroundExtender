@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import ImageIO
 import Observation
 
 /// One generated image offered for an Asset. Identity is the `id`, so a pick can refer to it.
@@ -53,6 +54,10 @@ final class PackSession {
     private(set) var generatingMore: Asset.ID?
     private var states: [Asset.ID: AssetRunState] = [:]
     private var picks: [Asset.ID: Candidate.ID] = [:]
+    /// The owner's own check marks (ticket 17): true keeps an Asset out of Generate whether or not it has images,
+    /// false makes Generate remake it though it has images. An Asset without an entry is checked when it has images.
+    private var manualMarks: [Asset.ID: Bool] = [:]
+    private let marksFile: URL?
 
     /// Export the first Candidate of every Asset the owner did not pick.
     var autoPickFirst = false
@@ -72,12 +77,15 @@ final class PackSession {
         pack: Pack,
         generator: any ImageGenerating,
         outputRoot: URL = PackExporter.defaultOutputRoot,
-        exporter: PackExporter = PackExporter()
+        exporter: PackExporter = PackExporter(),
+        marksFile: URL? = nil
     ) {
         self.pack = pack
         self.generator = generator
         self.outputRoot = outputRoot
         self.exporter = exporter
+        self.marksFile = marksFile
+        manualMarks = Self.readMarks(from: marksFile).filter { mark in pack.assets.contains { $0.id == mark.key } }
     }
 
     /// Uses `newPack` from now on (an edit in the window). Candidates and picks are kept for every Asset whose
@@ -91,7 +99,169 @@ final class PackSession {
         }.map(\.id))
         states = states.filter { unchanged.contains($0.key) }
         picks = picks.filter { unchanged.contains($0.key) }
+        // A mark the owner set on an Asset that is still there stays (ticket 17#AC5); an automatic mark goes with the images,
+        // and a "make it again" choice goes with the Asset's old prompt.
+        let remaining = Set(newPack.assets.map(\.id))
+        manualMarks = manualMarks.filter { remaining.contains($0.key) && ($0.value || unchanged.contains($0.key)) }
+        let namesChanged = newPack.name != pack.name || Set(pack.assets.map(\.id)) != remaining
         pack = newPack
+        saveMarks()
+        if namesChanged { loadEarlierExports() }
+    }
+
+    // MARK: Check marks (ticket 17)
+
+    /// Whether Generate leaves `asset` alone: the owner's mark if there is one, else whether it has images.
+    func isChecked(_ asset: Asset) -> Bool {
+        manualMarks[asset.id] ?? !candidates(for: asset).isEmpty
+    }
+
+    /// The owner clicks the mark on or off. Saved with the Preset when the session has a marks file.
+    func setChecked(_ checked: Bool, for asset: Asset) {
+        guard pack.assets.contains(where: { $0.id == asset.id }) else { return }
+        manualMarks[asset.id] = checked
+        saveMarks()
+    }
+
+    private static func readMarks(from file: URL?) -> [Asset.ID: Bool] {
+        guard let file, let data = try? Data(contentsOf: file),
+              let stored = try? JSONDecoder().decode(StoredMarks.self, from: data) else { return [:] }
+        return Dictionary(stored.checked.map { ($0, true) } + stored.unchecked.map { ($0, false) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private func saveMarks() {
+        guard let marksFile else { return }
+        let stored = StoredMarks(
+            checked: manualMarks.filter(\.value).keys.sorted(),
+            unchecked: manualMarks.filter { !$0.value }.keys.sorted()
+        )
+        guard let data = try? JSONEncoder().encode(stored) else { return }
+        try? FileManager.default.createDirectory(at: marksFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: marksFile, options: .atomic)
+    }
+
+    private struct StoredMarks: Codable {
+        var checked: [String]
+        var unchecked: [String]
+    }
+
+    /// An Asset just got images, so its mark is automatic again (a "make it again" choice has been carried out).
+    private func imagesArrived(for asset: Asset) {
+        if manualMarks[asset.id] == false {
+            manualMarks[asset.id] = nil
+            saveMarks()
+        }
+    }
+
+    // MARK: Earlier images (ticket 17)
+
+    /// What `addImages` did: the Assets that got an image, and the files that matched none or could not be read.
+    struct AddImagesResult: Equatable {
+        var added: [String] = []
+        var notAdded: [String] = []
+    }
+
+    /// Reads `_raw/` of this Pack's output folder (earlier exports) into the Assets that have no images yet and that the
+    /// owner did not turn off. Those Assets get the image as a Candidate and the pick, so they are checked and Generate
+    /// skips them. Returns the Asset names filled. Nothing is written.
+    @discardableResult
+    func loadEarlierExports() -> [String] {
+        guard !isRunning else { return [] }
+        let raw = PackExporter.folder(for: pack, in: outputRoot).appending(path: PackExporter.rawFolderName, directoryHint: .isDirectory)
+        guard FileManager.default.fileExists(atPath: raw.path) else { return [] }
+        let names = Set(Self.imageFiles(in: [raw]).map(\.lastPathComponent))
+        var filled: [String] = []
+        for asset in pack.assets where candidates(for: asset).isEmpty && manualMarks[asset.id] != false {
+            let file = raw.appending(path: "\(asset.name).png")
+            guard names.contains(file.lastPathComponent), let image = Self.loadImage(file) else { continue }
+            attach(image, to: asset)
+            filled.append(asset.name)
+        }
+        return filled
+    }
+
+    /// Adds image files, or the image files in folders, to the Assets they are named after (`home.png`, or
+    /// `home-256.png` from an export; the file without a size wins, else the largest size). A folder with a `_raw/`
+    /// folder is read from that. The image is added to the Asset's Candidates, picked when the Asset had none,
+    /// and the Asset is then checked. Nothing is written to the output folder until Export.
+    @discardableResult
+    func addImages(from urls: [URL]) -> AddImagesResult {
+        var result = AddImagesResult()
+        guard !isRunning else {
+            message = "Wait for the run to end before adding images."
+            return result
+        }
+        var bestFile: [Asset.ID: (url: URL, rank: Int)] = [:]
+        for file in Self.imageFiles(in: urls, includeOthers: true) {
+            guard Self.imageExtensions.contains(file.pathExtension.lowercased()) else {
+                result.notAdded.append(file.lastPathComponent)
+                continue
+            }
+            guard let (asset, rank) = match(file) else {
+                result.notAdded.append(file.lastPathComponent)
+                continue
+            }
+            if let current = bestFile[asset.id], current.rank >= rank { continue }
+            bestFile[asset.id] = (file, rank)
+        }
+        for asset in pack.assets {
+            guard let file = bestFile[asset.id]?.url else { continue }
+            guard let image = Self.loadImage(file) else {
+                result.notAdded.append(file.lastPathComponent)
+                continue
+            }
+            attach(image, to: asset)
+            result.added.append(asset.name)
+        }
+        return result
+    }
+
+    private static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "heic"]
+
+    /// The Asset a file is named after and how good the match is: a plain name beats a `-<size>` name, bigger sizes win.
+    private func match(_ file: URL) -> (Asset, Int)? {
+        let base = file.deletingPathExtension().lastPathComponent
+        func asset(named name: String) -> Asset? {
+            pack.assets.first { $0.name == name } ?? pack.assets.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+        }
+        if let exact = asset(named: base) { return (exact, Int.max) }
+        guard let dash = base.lastIndex(of: "-"), let size = Int(base[base.index(after: dash)...]),
+              let sized = asset(named: String(base[..<dash])) else { return nil }
+        return (sized, size)
+    }
+
+    /// Image files (by extension) among `urls` and in the folders among them; a folder's `_raw/` folder is read instead of it.
+    /// Hidden files are left out. With `includeOthers` the other regular files are listed too, so they can be reported.
+    private static func imageFiles(in urls: [URL], includeOthers: Bool = false) -> [URL] {
+        let manager = FileManager.default
+        var files: [URL] = []
+        for url in urls {
+            var isFolder: ObjCBool = false
+            guard manager.fileExists(atPath: url.path, isDirectory: &isFolder) else { continue }
+            if isFolder.boolValue {
+                let raw = url.appending(path: PackExporter.rawFolderName, directoryHint: .isDirectory)
+                var rawIsFolder: ObjCBool = false
+                let folder = manager.fileExists(atPath: raw.path, isDirectory: &rawIsFolder) && rawIsFolder.boolValue ? raw : url
+                let inside = (try? manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])) ?? []
+                files += inside.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) != true }
+            } else {
+                files.append(url)
+            }
+        }
+        return includeOthers ? files : files.filter { imageExtensions.contains($0.pathExtension.lowercased()) }
+    }
+
+    private static func loadImage(_ file: URL) -> CGImage? {
+        CGImageSourceCreateWithURL(file as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
+    }
+
+    /// Adds `image` as one more Candidate of `asset`, picked when it is the first.
+    private func attach(_ image: CGImage, to asset: Asset) {
+        let candidate = Candidate(image: image)
+        let existing = candidates(for: asset)
+        states[asset.id] = .done(existing + [candidate])
+        if existing.isEmpty { picks[asset.id] = candidate.id }
+        imagesArrived(for: asset)
     }
 
     /// Whether `asset` (from the Pack a run started with) is still in the current Pack unchanged.
@@ -178,11 +348,11 @@ final class PackSession {
         )
     }
 
-    /// The Assets the next Generate makes (ticket 14): those with no Candidates yet (new, re-prompted, failed,
-    /// skipped or cancelled), so images the owner already has are kept; every Asset when all of them have Candidates.
+    /// The Assets the next Generate makes (tickets 14 and 17): those that are not checked. An Asset is checked when it has
+    /// images, or when the owner marked it; so new, re-prompted, failed, skipped and cancelled Assets are made, and
+    /// finished or marked ones keep what they have. Empty when every Asset is checked.
     var assetsToGenerate: [Asset] {
-        let missing = pack.assets.filter { candidates(for: $0).isEmpty }
-        return missing.isEmpty ? pack.assets : missing
+        pack.assets.filter { !isChecked($0) }
     }
 
     /// Whether any Asset has Candidates (so "Regenerate all" would replace something).
@@ -250,6 +420,10 @@ final class PackSession {
         // The run keeps the Pack and the Asset list it started with; edits made meanwhile apply to the next run.
         let pack = self.pack
         let targets = all ? pack.assets : assetsToGenerate
+        guard !targets.isEmpty else {
+            message = "Every Asset is marked generated, so there is nothing to make. Turn a mark off, or use Regenerate all, to make images again."
+            return
+        }
         do throws(ImageGenerationError) {
             try await generator.checkAvailability()
         } catch {
@@ -310,5 +484,6 @@ final class PackSession {
     private func setState(_ state: AssetRunState, for asset: Asset) {
         guard isCurrent(asset) else { return }
         states[asset.id] = state
+        if case .done = state { imagesArrived(for: asset) }
     }
 }

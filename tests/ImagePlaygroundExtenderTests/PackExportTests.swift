@@ -464,7 +464,7 @@ struct PackExportTests {
         let pack = makePack()
         let session = await ranSession(pack, CountingGenerator(), root: root.url)
         session.pick(session.candidates(for: pack.assets[0])[1], for: pack.assets[0])
-        await session.run()
+        await session.run(all: true)   // every Asset is checked after a run (ticket 17), so a new run is Regenerate all
         #expect(session.selectedCandidate(for: pack.assets[0]) == nil)
     }
 

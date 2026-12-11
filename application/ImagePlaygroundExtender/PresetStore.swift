@@ -46,6 +46,7 @@ struct PresetStore: Sendable {
 
     func delete(id: UUID) throws {
         try FileManager.default.removeItem(at: url(for: id))
+        try? FileManager.default.removeItem(at: marksFile(for: id))
     }
 
     /// Saves a copy of `draft` under a new id, named `<name> copy` (or `<name> copy 2`, ...), and returns it.
@@ -91,6 +92,11 @@ struct PresetStore: Sendable {
             number += 1
         }
         return candidate
+    }
+
+    /// Where a Preset's check marks are kept (ticket 17): `<folder>/.marks/<id>.json`, beside the Preset files but not listed with them.
+    func marksFile(for id: UUID) -> URL {
+        folder.appending(path: ".marks", directoryHint: .isDirectory).appending(path: "\(id.uuidString).json")
     }
 
     private func url(for id: UUID) -> URL {

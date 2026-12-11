@@ -74,6 +74,8 @@ final class ControlHandler {
             return .object(["cancelled": .bool(true)])
         case "generate_another": return try await generateAnother(arguments)
         case "pick_candidate": return try pick(arguments)
+        case "set_generated_mark": return try setGeneratedMark(arguments)
+        case "add_images": return try addImages(arguments)
         case "export": return try await export(arguments, again: false)
         case "reexport": return try await export(arguments, again: true)
         default: throw Failure("Unknown tool \(tool)")
@@ -249,6 +251,9 @@ final class ControlHandler {
         let autoAccept = arguments["autoAccept"]?.boolValue ?? false
         let all = arguments["all"]?.boolValue ?? false
         let assets = all ? session.pack.assets : session.assetsToGenerate
+        guard !assets.isEmpty else {
+            throw Failure("Every Asset is marked generated, so there is nothing to make. Call set_generated_mark with checked false for the Assets to remake, or generate with all true to remake every Asset.")
+        }
         track { await session.run(autoAccept: autoAccept, all: all) }
         return .object([
             "started": .bool(true),
@@ -288,6 +293,34 @@ final class ControlHandler {
         let autoAccept = arguments["autoAccept"]?.boolValue ?? false
         track { await session.generateMore(for: asset, autoAccept: autoAccept) }
         return .object(["started": .bool(true)])
+    }
+
+    /// Turns an Asset's "generated" check mark on or off (ticket 17): Generate skips checked Assets.
+    private func setGeneratedMark(_ arguments: JSONValue) throws -> JSONValue {
+        let session = try session()
+        let asset = try asset(named: arguments["asset"], in: session)
+        guard let checked = arguments["checked"]?.boolValue else { throw Failure("checked is required (true or false).") }
+        session.setChecked(checked, for: asset)
+        return .object(["asset": .string(asset.name), "checked": .bool(session.isChecked(asset))])
+    }
+
+    /// Adds image files, or folders of them, to the Assets they are named after (ticket 17).
+    private func addImages(_ arguments: JSONValue) throws -> JSONValue {
+        let session = try session()
+        guard workInFlight == 0, !session.isRunning else { throw Failure("Wait for the run to finish (get_run_status) before adding images.") }
+        guard case .array(let items)? = arguments["paths"], !items.isEmpty else {
+            throw Failure("paths is required: a list of absolute paths of image files or folders.")
+        }
+        let urls = try items.map { item -> URL in
+            guard let path = item.stringValue, path.hasPrefix("/") else { throw Failure("Every path must be absolute.") }
+            guard FileManager.default.fileExists(atPath: path) else { throw Failure("No file or folder at \(path).") }
+            return URL(fileURLWithPath: path)
+        }
+        let result = session.addImages(from: urls)
+        return .object([
+            "added": .array(result.added.map(JSONValue.string)),
+            "notAdded": .array(result.notAdded.map(JSONValue.string)),
+        ])
     }
 
     private func track(_ work: @escaping @MainActor () async -> Void) {
@@ -361,6 +394,7 @@ final class ControlHandler {
         case .cancelled: entry["state"] = .string("cancelled")
         case .skipped: entry["state"] = .string("skipped")
         }
+        entry["checked"] = .bool(session.isChecked(asset))
         if session.generatingMore == asset.id { entry["generatingAnother"] = .bool(true) }
         let picked = session.selectedCandidate(for: asset)?.id
         entry["candidates"] = .array(session.candidates(for: asset).map { candidate in

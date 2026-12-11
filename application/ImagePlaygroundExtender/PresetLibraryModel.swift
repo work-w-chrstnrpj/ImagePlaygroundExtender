@@ -227,7 +227,13 @@ final class PresetLibraryModel {
             if let session {
                 session.update(pack: valid)
             } else {
-                session = PackSession(pack: valid, generator: generator, outputRoot: outputRoot, exporter: exporter)
+                let created = PackSession(
+                    pack: valid, generator: generator, outputRoot: outputRoot, exporter: exporter,
+                    marksFile: store.marksFile(for: draft.id)
+                )
+                // Images exported earlier count as generated (ticket 17).
+                created.loadEarlierExports()
+                session = created
             }
         } catch {
             pack = nil

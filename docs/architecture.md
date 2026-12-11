@@ -32,7 +32,7 @@ Edit in the window → `PresetLibraryModel.edit` → `PackDraft` changed → `Pr
 
 Import Pack JSON… → `PresetStore.importPack` → `PackLoader.draft` + `PackValidator` (same errors as before) → new `<id>.json` → selected. Export Pack JSON… → `PresetStore.export` → the draft as Pack JSON, id included.
 
-Generate → `PackSession.run()` → `checkAvailability()` (unavailable: message, no run) → for each Asset `generate(GenerationRequest)` → `[CGImage]` → `[Candidate]` per Asset → `RunView` grid. Cancel cancels the run task; finished Assets keep their Candidates, the rest become cancelled.
+Generate → `PackSession.run()` (only the Assets not checked: an Asset is checked when it has images or the owner marked it; earlier `_raw/` exports and added images count as images, ticket 17) → `checkAvailability()` (unavailable: message, no run) → for each Asset `generate(GenerationRequest)` → `[CGImage]` → `[Candidate]` per Asset → `RunView` grid. Cancel cancels the run task; finished Assets keep their Candidates, the rest become cancelled.
 
 Export → `PackSession.export()` → picked (or auto-picked first) Candidate image per Asset → `PackExporter.export` (detached task) → claim folder → `_raw/<asset>.png` → `RawProcessing.process` (`BackgroundRemover`: switch off → opaque; on → Vision mask → alpha, or opaque plus warning when no foreground) → per target size: oversize flag, or centre-crop and downscale → `PNGWriter` → `PackExportResult` → `RunView`.
 
