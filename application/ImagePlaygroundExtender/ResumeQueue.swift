@@ -122,7 +122,18 @@ final class ResumeController {
             save()
         }
         await session.run(autoAccept: true, only: queue.assets)
-        if !limitHitWhileResuming { clear(presetID: presetID) }
+        guard !limitHitWhileResuming else { return } // `record` already saved what is left
+        // A cancelled run keeps the Assets it did not reach; failed ones are dropped (they would fail again).
+        let left = queue.assets.filter { name in
+            guard let asset = session.pack.assets.first(where: { $0.name == name }), !session.isChecked(asset) else { return false }
+            return session.state(for: asset) == .cancelled || session.state(for: asset) == .pending
+        }
+        if left.isEmpty {
+            clear(presetID: presetID)
+        } else if let index = queues.firstIndex(where: { $0.presetID == presetID }) {
+            queues[index].assets = left
+            save()
+        }
     }
 
     // MARK: File

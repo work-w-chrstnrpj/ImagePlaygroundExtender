@@ -40,12 +40,17 @@ struct ContentView: View {
     }
 
     var body: some View {
-        PresetLibraryView(model: library)
-            .safeAreaInset(edge: .top) {
+        // The banner sits above the split view and pushes it down. A safe-area inset drew it over the sidebar and the
+        // editor, and clicks on it reached the fields underneath (found in the 0.1.0 window check).
+        VStack(spacing: 0) {
+            if !resume.queues.isEmpty {
                 ResumeQueueView(controller: resume, agent: .live)
                     .padding(.horizontal, 12)
-                    .padding(.top, resume.queues.isEmpty ? 0 : 8)
+                    .padding(.vertical, 8)
+                Divider()
             }
+            PresetLibraryView(model: library)
+        }
             .frame(minWidth: 760, minHeight: 560)
             .imagePlaygroundWindow(presenter)
             .toolbar {

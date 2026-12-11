@@ -23,10 +23,14 @@ private final class CappedGenerator: ImageGenerating {
         state = Mutex((allowance, []))
         self.limitError = limitError
     }
+    private let hook = Mutex<(@Sendable () async -> Void)?>(nil)
     var prompts: [String] { state.withLock { $0.prompts } }
     func refill(_ allowance: Int) { state.withLock { $0.left = allowance } }
+    /// Runs `action` at the start of every later request (to cancel a run part-way).
+    func onGenerate(_ action: @escaping @Sendable () async -> Void) { hook.withLock { $0 = action } }
     func checkAvailability() async throws(ImageGenerationError) {}
     func generate(_ request: GenerationRequest) async throws(ImageGenerationError) -> [CGImage] {
+        if let action = hook.withLock({ $0 }) { await action() }
         let allowed = state.withLock { state -> Bool in
             state.prompts.append(request.prompts.last ?? "")
             guard state.left > 0 else { return false }
@@ -267,6 +271,22 @@ struct ResumeQueueTests {
         #expect(generator.prompts.count == 4)
         controller.clear(presetID: id)
         #expect(controller.queues.isEmpty)
+    }
+
+    @Test("image-playground-extender/18#AC7 cancelling a resumed run keeps the Assets it did not make in the queue")
+    func cancelKeepsQueue() async throws {
+        let sandbox = try Sandbox(); defer { sandbox.remove() }
+        let (library, controller, generator, clock) = try setUp(sandbox, allowance: 2)
+        await library.session?.run()
+        generator.refill(10)
+        generator.onGenerate { await MainActor.run { library.session?.cancel() } }
+        clock.advance(minutes: 121)
+        await controller.tick()
+        let queue = try #require(controller.queues.first, "the queue was cleared by a cancel")
+        #expect(queue.assets.contains("star") && queue.assets.contains("moon"))
+        let session = try #require(library.session)
+        let queued = session.pack.assets.filter { queue.assets.contains($0.name) }
+        #expect(queued.allSatisfy { !session.isChecked($0) })
     }
 
     @Test("image-playground-extender/18#AC6 a try that fell due while the Mac slept runs on wake")
