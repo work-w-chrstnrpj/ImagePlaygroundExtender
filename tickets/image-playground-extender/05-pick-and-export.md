@@ -1,7 +1,7 @@
 # 05: Pick a Candidate and export PNGs
 
 **Type:** dev
-**Status:** in-review
+**Status:** done
 **Blocked by:** 04
 **Owner:** Chris
 
@@ -26,6 +26,7 @@ Choose one Candidate per Asset, or use auto-pick-first, then export. The Raw ima
 - Tests: `xcodebuild -scheme ImagePlaygroundExtender -destination 'platform=macOS' test` → 73 tests in 9 suites passed. PackExportTests (23) read dimensions and colours back from the written PNGs; AC6 asserts zero generator calls on re-export and no extra calls on the first session.
 - Review: Standards+Spec review: approve with fixes. Fixed: data-loss risk (a new pick silently replaced the only copy of an earlier Raw image, non-atomically) → earlier Raw moved to `_raw/.previous/`, all PNG writes atomic; marker compared with symlinks resolved and case ignored, never overwritten, error explains how to release a folder; re-export no longer creates an empty folder; resizing keeps the source RGB colour space; tests added for case-only folder names, size equal to the shorter side, symlinked path, re-export without export, earlier-Raw backup. Noted: export task cannot be cancelled; still 8 bits per channel. Not done: manual look at click-to-pick and the result layout.
 - Docs updated: docs/pack-format.md (Output layout), docs/architecture.md (Pack session, Run view, Pack exporter, PNG writer, data flow), .ai/maps/application-map.md, .ai/maps/testing-map.md, spec.md story 14
+- Manual: TC-04 exported a real six-Asset Pack (`_raw/` plus every size) and TC-01 a real single image (`qa/runs/2026-12-11-release-0.1.0-manual.md`). Click-to-pick not driven on screen (TC-07 step 2); covered by the automated pick tests.
 
 ## Progress log
 ### 2026-12-01 Claude
@@ -40,3 +41,7 @@ Choose one Candidate per Asset, or use auto-pick-first, then export. The Raw ima
 - Requirement change: AC1 said `<pack>/<asset>.png` for each target size, which cannot hold more than one size. Now `<pack>/<asset>-<size>.png` (always suffixed, so names stay stable when sizes are added). Spec story 14 updated to match. Nothing dropped.
 - Did: builder agent built it in a worktree; merged (28b4ada); review found a data-loss risk in this ticket's own code (earlier Raw images overwritten), fixed with regression tests (c43e64d).
 - Gate: `gate deliver` blocked only by ticket 04 not being done (04 waits on 02, which needs a human). Set in-review.
+
+### 2026-12-11 Claude
+- Did: real export checked through TC-01/TC-04 for the 0.1.0 release. Status done.
+- Next: none.

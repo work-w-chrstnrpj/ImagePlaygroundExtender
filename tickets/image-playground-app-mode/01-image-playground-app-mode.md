@@ -1,9 +1,10 @@
-# 16: Generate through the Image Playground app when Extender's allowance runs out
+# 01: Generate through the Image Playground app when Extender's allowance runs out
 
 **Type:** dev
 **Status:** ready-for-human
 **Blocked by:** None
 **Owner:** Chris
+**Formerly:** image-playground-extender/16 (moved out of the 0.1.0 release on 2026-12-11)
 
 ## What to build
 A second way to make Candidates: "Image Playground app" mode. Apple caps how many images other apps (Extender) can make through the Image Playground framework each day ("You have reached your daily request limit…"), while Apple's own Image Playground app keeps working. In this mode Extender drives the Image Playground app itself, one Asset at a time: it opens the app, enters the Asset's prompt (Style + Asset), waits for the image, accepts it, saves it into the Preset's inbox folder, and takes it as that Asset's Candidate. Pick, background removal, resizing and export then work as today. If the automation cannot go on, the owner (or an agent) can make the image in the app by hand and save it to the inbox, and Extender takes it the same way.
@@ -54,3 +55,7 @@ Image Playground stays the only image maker: nothing is drawn, downloaded from e
 ### 2026-12-03 Claude
 - Parked on the owner's word ("Park it"): status ready-for-human. Why: the Image Playground app showed the same daily request limit for the Illustration style, so app mode would not give more images on a capped day. No code changed.
 - Next: owner decides after the limit resets whether app mode is still wanted (for example for hands-off runs where ImageCreator is unavailable), or closes it as wontfix.
+
+### 2026-12-11 Claude
+- Moved out of the 0.1.0 release on the owner's word ("Defer to after 0.1.0"): was `image-playground-extender/16`, now `image-playground-app-mode/01`. Status unchanged (ready-for-human, parked). Ticket image-playground-extender/18's saved queue and retry covers the daily limit for 0.1.0.
+- Next: owner decides after 0.1.0 whether app mode is still wanted.

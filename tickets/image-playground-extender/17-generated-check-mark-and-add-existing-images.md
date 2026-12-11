@@ -1,7 +1,7 @@
 # 17: Add earlier images to a Pack, and a check mark that marks an Asset as generated so Generate skips it
 
 **Type:** dev
-**Status:** in-review
+**Status:** done
 **Blocked by:** None
 **Owner:** Chris
 
@@ -27,7 +27,7 @@ Two things that work together, so images made earlier and images made now end up
 
 ## Notes
 - Candidates are held in memory and in a temp folder, so after a restart a Pack looks ungenerated; reading `_raw/` on open (AC3) fixes that for exported work.
-- Out of scope: images from other generators (Extender stays Image Playground's front end; added images are the owner's own earlier outputs), and any workaround for Apple's daily limit (ticket 16).
+- Out of scope: images from other generators (Extender stays Image Playground's front end; added images are the owner's own earlier outputs), and any workaround for Apple's daily limit (ticket 16, now image-playground-app-mode/01).
 
 - Changes ticket 14#AC2: with every Asset checked, plain Generate no longer remakes all; it does nothing and says so, and "Regenerate all" (`all: true`) is the way to remake everything. Tests of 14 and 04 that relied on the old behaviour now use `run(all: true)`.
 
@@ -35,9 +35,10 @@ Two things that work together, so images made earlier and images made now end up
 - Commits: 334cb0f
 - PR: none
 - Tests: `xcodebuild -scheme ImagePlaygroundExtender -destination 'platform=macOS' -derivedDataPath build/dd test` → 201 tests in 31 suites passed (11.7 s; re-run 2026-12-11 before commit: 201 passed). New in `tests/ImagePlaygroundExtenderTests/GeneratedMarkTests.swift`: AC1 ×1, AC2 ×4, AC3 ×4 (restart, `_raw/` read-back, owner's choices, no `.previous` on re-export), AC4 ×3, AC5 ×2, AC6 ×4 (`GeneratedMarkAgentTests`). Older tests that relied on "all done → Generate remakes all" now use `run(all: true)` (14#AC2, 14#AC3, 04#AC5, 05, 10#AC3 tool list).
-- Not checked: the window itself (check circle, Add images… panel) was not looked at on screen; only the model and the view body are tested. The installed `/Applications` build does not have this yet.
-- Review: none yet
+- Not checked at first commit: the window itself (later checked in TC-07, below).
+- Review: Claude, 2026-12-11, of 334cb0f: no findings.
 - Docs updated: `docs/agents.md`, `docs/user-guide.md`, `docs/architecture.md`, `.ai/maps/application-map.md`, `.ai/maps/testing-map.md`
+- Manual: TC-07 (`qa/runs/2026-12-11-release-0.1.0-manual.md`) on the installed build: check circle toggles and the Generate count changes; "Add images…" opens its panel; adding exports (home, search, favicon) shows them in the grid with none unmatched. Choosing inside the panel itself was not driven (other process). Cosmetic: button labels cut off at the default window width.
 
 ## Progress log
 ### 2026-12-03 Claude
@@ -60,3 +61,7 @@ Two things that work together, so images made earlier and images made now end up
 ### 2026-12-11 Claude
 - Did: full suite re-run (201 passed) and committed as 334cb0f on the owner's "Commit 17, then build". Status in-review.
 - Next: owner looks at the window (check circles, Add images…) in an installed build; review.
+
+### 2026-12-11 Claude
+- Did: review and on-screen checks (TC-07) for the 0.1.0 release. Status done.
+- Next: none.

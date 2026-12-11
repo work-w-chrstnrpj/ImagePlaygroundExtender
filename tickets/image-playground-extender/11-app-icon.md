@@ -1,7 +1,7 @@
 # 11: App icon: a glass molecule of bubbles
 
 **Type:** dev
-**Status:** in-review
+**Status:** done
 **Blocked by:** None
 **Owner:** Chris
 
@@ -19,11 +19,12 @@ An app icon for Image Playground Extender made in Apple's Icon Composer. It echo
 - Icon Composer.app and `ictool` inside Xcode
 
 ## Evidence
-- Commits: feat: app icon, a glass molecule of bubbles [image-playground-extender/11]
+- Commits: feat: app icon, a glass molecule of bubbles [image-playground-extender/11] (see `git log --grep image-playground-extender/11`)
 - PR:
 - Tests: `xcodebuild … build` succeeded; actool compiled `AppIcon.icon`; built app has `CFBundleIconName=AppIcon`, `AppIcon.icns` and Bonds/Main/Satellites icon groups in `Assets.car`; `ictool` renders for Default, Dark and TintedDark at 1024 px and Default at 32 px checked by eye
-- Review:
+- Review: Claude, 2026-12-11: the icon document, bundle and renders checked against AC1–AC4 (TC-06); no findings.
 - Docs updated:
+- Manual: TC-06 re-run 2026-12-11 on the installed build (`qa/runs/2026-12-11-release-0.1.0-manual.md`, renders `qa/runs/2026-12-11-app-icon-renditions.png`): layers, bundle entries and Default/Dark/TintedDark at 1024 px and Default at 32 px all right.
 
 ## Progress log
 ### 2026-12-02 Claude
@@ -38,3 +39,7 @@ An app icon for Image Playground Extender made in Apple's Icon Composer. It echo
 ### 2026-12-02 Claude
 - Did: redesigned `AppIcon.icon` as a true molecule: main bubble (mountains and moon) joined by four identical bonds (equal length and width, rim to rim) to four satellite bubbles, each holding a glyph in one style (sparkle, sun, camera, pencil); layers bonds, satellites, satellite-glyphs, main, glyph. Rebuilt; app has `CFBundleIconName=AppIcon` and the five layer assets in `Assets.car`; ictool renders for Default, Dark, TintedDark at 1024 px and Default at 32 and 64 px checked by eye.
 - Next: owner review.
+
+### 2026-12-11 Claude
+- Did: TC-06 run for the 0.1.0 release; review recorded. Status done.
+- Next: none.

@@ -1,7 +1,7 @@
 # 06: Background removal
 
 **Type:** dev
-**Status:** ready-for-human
+**Status:** done
 **Blocked by:** 05
 **Owner:** Chris
 
@@ -13,7 +13,7 @@ A per-Pack switch that removes the background using the on-device Vision foregro
 - [x] AC2: With the switch off, exported PNGs are fully opaque.
 - [x] AC3: Turning the switch on and re-exporting uses `_raw/` and calls the generator zero times.
 - [x] AC4: If no foreground is found in an image, that Asset exports with its background intact and a warning, and the others still export.
-- [ ] AC5: A manual check on at least three real cyberpunk Assets with thin neon lines records whether detail is clipped, in Evidence.
+- [x] AC5: A manual check on at least three real cyberpunk Assets with thin neon lines records whether detail is clipped, in Evidence.
 
 ## Inputs
 - `tickets/image-playground-extender/spec.md`
@@ -24,6 +24,7 @@ A per-Pack switch that removes the background using the on-device Vision foregro
 - Tests: `xcodebuild -scheme ImagePlaygroundExtender -destination 'platform=macOS' test` → 84 tests in 10 suites passed. BackgroundRemovalTests: real on-device Vision for AC1/AC3/AC4 (with small tolerance), plus deterministic scripted-mask tests for AC1, AC2, AC4 (no foreground, and mask error) and a Display P3 colour test.
 - Review: Standards+Spec review requested changes; all fixed: wide-gamut (P3) colours were clipped to sRGB in cut-out/opaque images; real-Vision tests asserted exact alpha values (now ≤8 / ≥247); AC4 had only a real-Vision proof (now also a scripted masker through the exporter); a Vision error failed the Asset (now keeps background with a warning, documented); CIContext created per call (now shared). Noted: with the switch off, already-transparent pixels become black (documented); real-Vision tests are not skipped on machines without the model.
 - Docs updated: docs/architecture.md (Background removal row, data flow, Background removal findings), docs/pack-format.md (`removeBackground`, output layout), .ai/maps/application-map.md, .ai/maps/testing-map.md
+- Manual AC5: TC-03 (`qa/runs/2026-12-11-release-0.1.0-manual.md`) on six real cyberpunk Assets with thin neon lines: lines kept in every export, none clipped. home, settings, profile, messages used the ticket 15 edge-clear fallback with its warning; favicon kept its background (no foreground found). The `search` tile had ragged corner notches: bug image-playground-extender/19, fixed in a310a79 and re-checked.
 
 ## Progress log
 ### 2026-12-01 Claude
@@ -39,3 +40,7 @@ A per-Pack switch that removes the background using the on-device Vision foregro
 - Vision findings (synthetic, not AC5 proof): a red disc (confidence 0.69), "🐱" (0.89) and "🚀" (0.84) were detected; a flat image gives no foreground. 2 px neon lines on dark were found at low confidence (0.47) with a soft mask; a thin horizontal "antenna" sticking out of a disc was clipped (mask 0) while the vertical one was partly kept. Thin protruding neon lines can be lost.
 - Open: AC5 needs at least three real cyberpunk Assets, which need the image model (unavailable here, ticket 02). Ticket stays open until then.
 - Gate: AC1–AC4 ticked with tests; AC5 open (manual, needs real images) and 05 not done, so `gate deliver` cannot pass. Status `ready-for-human` for AC5.
+
+### 2026-12-11 Claude
+- Did: TC-03 run; AC5 recorded. Status done.
+- Next: none.

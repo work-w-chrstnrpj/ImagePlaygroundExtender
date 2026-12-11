@@ -1,7 +1,7 @@
 # 04: Generate Candidates for every Asset
 
 **Type:** dev
-**Status:** in-review
+**Status:** done
 **Blocked by:** 02, 03
 **Owner:** Chris
 
@@ -26,6 +26,7 @@ Run a loaded Pack: for each Asset, generate 4 Candidates using the Style prompt 
 - Tests: `xcodebuild -scheme ImagePlaygroundExtender -destination 'platform=macOS' test` → 68 tests in 9 suites passed. PackSessionTests cover 04#AC1–AC6 with a scripted fake (gate via AsyncStream, no sleeps); full suite ran 5x and the session suite 15x more with no flakes. Suite has a 1-minute time limit.
 - Review: Standards+Spec review: approve with fixes. Fixed: `Candidate` plain Sendable; an unavailable re-run no longer wipes earlier Candidates (new 04#AC5 test); no unavailable message after cancel; mid-run-unavailable test now proves earlier Assets keep Candidates; suite time limit. Noted: each generate builds a new ImageCreator; WalkingSkeletonView is no longer in the window. Not done: manual look at the grid.
 - Docs updated: docs/architecture.md (Pack session, Run view, data flow), .ai/maps/application-map.md, .ai/maps/testing-map.md
+- Manual: TC-07 step 1 (`qa/runs/2026-12-11-release-0.1.0-manual.md`): each Asset row shows its Candidate grid on screen.
 
 ## Progress log
 ### 2026-12-01 Claude
@@ -40,3 +41,7 @@ Run a loaded Pack: for each Asset, generate 4 Candidates using the Style prompt 
 - Did: builder agent built it in a worktree; reviewed; review fixes made in the 05 branch (d6f8d7a) since 05 was editing PackSession; merged into main. Protocol gained `checkAvailability()`.
 - Next: manual look at the grid once real generation works (ticket 02).
 - Gate: `gate deliver` passes every check except `blocked by image-playground-extender/02` (02 is ready-for-human: real model unavailable here). Set to in-review, not done, until 02 is resolved.
+
+### 2026-12-11 Claude
+- Did: on-screen grid check (TC-07) done for the 0.1.0 release; review already recorded. Status done.
+- Next: none.
