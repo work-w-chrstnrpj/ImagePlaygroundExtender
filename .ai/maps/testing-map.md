@@ -23,6 +23,7 @@ Format: one line per entry, a name, an arrow, then the path in backticks. Paths 
 - Window bridge, window generator, fallback generator (`image-playground-extender/09#AC1`, `#AC2`, `#AC4`) → `tests/ImagePlaygroundExtenderTests/WindowGenerationTests.swift`
 - Check marks, Add images, earlier exports, MCP `set_generated_mark` / `add_images` (`image-playground-extender/17#AC1`–`#AC6`) → `tests/ImagePlaygroundExtenderTests/GeneratedMarkTests.swift`
 - Daily limit, kept Candidates, resume queue, launch agent, MCP `resume_queue` (`image-playground-extender/18#AC1`–`#AC7`) → `tests/ImagePlaygroundExtenderTests/ResumeQueueTests.swift`
+- Auto-accept when Done cannot be found: time limit still applies, late Done pressed, owner can click, two in a row stop at the daily limit (`image-playground-extender/21#AC1`–`#AC3`) → `tests/ImagePlaygroundExtenderTests/DoneNotFoundTests.swift`
 - Queue, skip on window cancel, Generate another (`image-playground-extender/09#AC3`–`#AC5`) → `tests/ImagePlaygroundExtenderTests/PackSessionTests.swift` (`PackSessionQueueTests`)
 
 ## Integration (opt-in)

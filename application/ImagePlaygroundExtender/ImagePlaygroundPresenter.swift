@@ -86,28 +86,34 @@ final class ImagePlaygroundPresenter {
     }
 
     /// Auto-accept: presses Done as soon as it is enabled; fails the Asset with `.timedOut` after `autoAcceptTimeout`
-    /// (two in a row count as Apple's daily limit, ticket 18); if Done is not found within `doneSearchGrace`, stops and
-    /// leaves the window to the owner with a `note`. Apple's limit message is drawn in its out-of-process view and is not
-    /// readable from here (ticket 18 probe), so the time-out is how the limit shows.
+    /// (two in a row count as Apple's daily limit, ticket 18). If Done is not found within `doneSearchGrace`, a `note`
+    /// asks the owner to click it, Extender keeps looking for it, and the time limit still applies, so an unattended run
+    /// never waits forever (ticket 21). Apple's limit message is drawn in its out-of-process view and is not readable
+    /// from here (ticket 18 probe), so the time-out is how the limit shows.
     private func autoAccept(_ id: UUID) async {
         let clock = ContinuousClock()
         let start = clock.now
         var pressed = false
+        var doneMissing = false
         while current?.id == id, !Task.isCancelled {
             if !pressed {
                 switch accept() {
                 case .pressed:
                     pressed = true
+                    note = nil
                 case .notFound where clock.now - start >= doneSearchGrace:
-                    note = "Waiting for the owner: Extender could not find Image Playground's Done button, so it cannot accept the image itself."
-                    return
+                    if !doneMissing {
+                        doneMissing = true
+                        note = "Waiting for the owner: Extender could not find Image Playground's Done button, so it cannot accept the image itself. Click Done, or the Asset fails when the time limit ends."
+                    }
                 default:
                     break
                 }
             }
             if clock.now - start >= autoAcceptTimeout {
                 let seconds = Double(autoAcceptTimeout.components.seconds) + Double(autoAcceptTimeout.components.attoseconds) / 1e18
-                finish(.failure(.timedOut("No image within \(seconds.formatted(.number.precision(.fractionLength(0...1))))s")))
+                let reason = "No image within \(seconds.formatted(.number.precision(.fractionLength(0...1))))s"
+                finish(.failure(.timedOut(doneMissing && !pressed ? reason + " (Image Playground's Done button was not found)" : reason)))
                 return
             }
             do { try await Task.sleep(for: pollInterval) } catch { return }

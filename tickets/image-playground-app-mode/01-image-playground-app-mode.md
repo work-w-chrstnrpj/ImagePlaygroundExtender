@@ -1,7 +1,7 @@
 # 01: Generate through the Image Playground app when Extender's allowance runs out
 
 **Type:** dev
-**Status:** ready-for-human
+**Status:** ready-for-agent
 **Blocked by:** None
 **Owner:** Chris
 **Formerly:** image-playground-extender/16 (moved out of the 0.1.0 release on 2026-12-11)
@@ -59,3 +59,21 @@ Image Playground stays the only image maker: nothing is drawn, downloaded from e
 ### 2026-12-11 Claude
 - Moved out of the 0.1.0 release on the owner's word ("Defer to after 0.1.0"): was `image-playground-extender/16`, now `image-playground-app-mode/01`. Status unchanged (ready-for-human, parked). Ticket image-playground-extender/18's saved queue and retry covers the daily limit for 0.1.0.
 - Next: owner decides after 0.1.0 whether app mode is still wanted.
+
+### 2026-12-14 Claude
+- Claimed on the owner's word ("start the app-mode ticket", then "Re-test, then decide"); status in-progress. No working branch set; working on main.
+- Plan: before any code, re-test the premise. Make one image through Extender (built-in window path) and one in the Image Playground app, and record whether the app still gives images when Extender is capped. Build the mode only if it does; otherwise close as won't do.
+- Re-test, step 1: Extender is not capped today. One image through the built-in window path (throwaway Preset `zz-limit-check`, Asset `leaf`, autoAccept) arrived as a 1024×1024 Candidate in under 50 s. Preset deleted afterwards. A comparison with the Image Playground app only means something on a day Extender is capped, so the app was not tried yet.
+- Next: owner chooses how to get a capped day: wait for the next real limit (the resume queue from ticket 18 shows it), or use up today's allowance on purpose.
+- Owner chose "Use up today's limit". Opening Extender at about 17:25 started its saved resume queue for the owner's `illustrated-plush` set (ticket 18), which made images until 17:38. Creating and selecting a throwaway Preset `zz-limit-burn` (100 Assets) stopped that resume run, because selecting a Preset stops the previous one's run; the burn run made 6 images before I cancelled it. On the owner's word, a side chat restarted `illustrated-plush` (40 of 145 made, 105 left) with autoAccept. That run now uses up the limit with real images instead of throwaway ones.
+- Lesson: while a resume run may be going, do not create or select Presets over MCP; check `get_run_status` first.
+- Next: leave Extender alone until the plush run stops at the limit (its Assets left go to the resume queue), then try the Image Playground app by hand-driven automation; afterwards delete `zz-limit-burn`.
+
+### 2026-12-14 Claude (re-test result)
+- Extender capped: the plush run made 7 more images (47 of 145) and stopped at 17:49 with "Apple's daily image limit was reached: 47 of 145 Assets done." (one Asset failed with "No image within 120s" before it). The resume queue holds the 97 left. Small mismatch seen: the run message says 47 done, the queue summary says "48 of 145 done".
+- Image Playground app while Extender was capped (18:02): with full-screen control, File > New Image, style Illustration, prompt "a green leaf", Submit. No limit message; the image arrived in about 20 s. Screenshot: `qa/runs/2026-12-14-app-makes-image-while-extender-capped.jpg`. So today the app did NOT share Extender's limit, unlike 2026-12-03 (when it showed the limit message before Submit). The premise holds at least some days; the limits may be counted separately, or the 12-03 cap was a different (account-wide) one.
+- Extender still capped afterwards: `resume_queue` at 18:04 made no image in 5 minutes.
+- Found while checking (bug in ticket 18's resume, to file separately): the resumed run did not stop after one request. `get_run_status` shows it running on its first Asset with window note "Waiting for the owner: Extender could not find Image Playground's Done button, so it cannot accept the image itself." The 120 s no-image timeout does not apply in that state, so the run hangs until the owner acts, and the scheduled tries cannot run meanwhile.
+- AC1 notes so far: background control (no app in front) cannot capture or type into the Image Playground app's window; with the app in front, clicking the prompt area, typing and clicking Submit work. Saving the image to a folder not yet tried.
+- Next: owner decides whether to build app mode now that the premise held today.
+- Paused on the owner's word ("Fix the stuck resume first"): bug image-playground-extender/21 goes first. Status ready-for-agent; next, build app mode starting from the AC1 prototype (saving the image is not tried yet).

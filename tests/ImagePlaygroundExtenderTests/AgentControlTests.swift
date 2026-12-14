@@ -498,12 +498,12 @@ struct AutoAcceptTests {
         #expect(presenter.current == nil)
     }
 
-    @Test("image-playground-extender/10#AC8 if Done cannot be found the Asset waits for the owner and says why")
+    @Test("image-playground-extender/10#AC8 if Done cannot be found the owner is asked to click it and says why (time limit: ticket 21)")
     func doneNotFound() async throws {
         let presenter = fastPresenter(FakeDoneButton([.notFound]))
         let waiting = Task { try await presenter.image(for: request) }
         let shown = await waitForWindow(presenter)
-        try await Task.sleep(for: .milliseconds(600)) // past the time limit: no failure, still waiting
+        try await Task.sleep(for: .milliseconds(200)) // past the search grace, before the time limit: still waiting
         #expect(presenter.current?.id == shown.id)
         #expect(presenter.note?.contains("Done") == true)
         presenter.complete(shown.id, url: URL(filePath: "/tmp/y.png"))

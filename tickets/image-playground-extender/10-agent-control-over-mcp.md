@@ -55,3 +55,6 @@ Example uses:
 - Did: built AC7 (duplicate, Pack file import/export, partial `edit_preset`, status adds output folder, name warning, mode) and AC8 (Auto-accept presses Image Playground's Done in-process through Apple's accessibility nodes, no Accessibility permission; 120 s limit; `accept_image`, `skip_asset`) test-first; wrote `docs/agents.md`; ran AC8 and AC9 in the real app. Test runs that read files from the repo (in `~/Documents`) stall until macOS file access is granted again after each rebuild of the ad-hoc signed test host; they continue once it is granted. Added automated tests for AC6 and AC9 so the deliver gate can trace them. Fixed map paths for validate. All criteria met.
 - Not in this ticket: the app icon (`AppIcon.icon`) and the project's app-icon and development-team settings were added outside this ticket.
 - Next: owner review; commit when asked.
+
+### 2026-12-14 Claude
+- Changed by bug image-playground-extender/21: AC8 "if Done cannot be found, the Asset waits for the owner" now waits only until the 120 s limit; then the Asset fails as a time-out ("… Done button was not found"), so an unattended run never hangs. Test `10#AC8 if Done cannot be found…` updated with it.
