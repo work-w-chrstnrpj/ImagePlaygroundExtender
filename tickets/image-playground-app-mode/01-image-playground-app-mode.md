@@ -1,7 +1,7 @@
 # 01: Generate through the Image Playground app when Extender's allowance runs out
 
 **Type:** dev
-**Status:** in-progress
+**Status:** needs-info
 **Blocked by:** None
 **Owner:** Chris
 **Formerly:** image-playground-extender/16 (moved out of the 0.1.0 release on 2026-12-11)
@@ -86,3 +86,5 @@ Image Playground stays the only image maker: nothing is drawn, downloaded from e
 - 2026-12-15 08:16: Owner turned Accessibility on for Extender. Probe (`--app-mode-probe`, inside Extender, launched with `open -n -g`) reports trusted, and the grant held across a rebuild (same certificate). `dump`: Image Playground's window is readable (34 elements; image page has a "Describe a change" button and the prompt as static text; toolbar New Image, Share…, Delete, More).
 - 2026-12-15 08:18: `make "a small orange fox sitting in snow"`, all in the background: File > New Image pressed (0), prompt field (id PromptView) set by AXValue, "Create Image" button (id plus) pressed (0), then 2 s later the app showed "You have reached your daily request limit and can try this request again later." Extender was capped at 107 of 145 at the time. So the app shares the cap today too. Premise record: capped with Extender on 12-03 and 12-15, not on 12-14 (2 of 3). Not yet tried: waiting for an image and Edit > Copy to PNG. Stopped for the owner to decide whether app mode is still worth building.
 - 2026-12-15 08:23: Finding: after a background launch (or once its window is gone) Image Playground can have no window at all; File > New Image and a background reopen (`open -g`) do not make one, so the prompt field cannot be found. Bringing the app to the front once (`open -b`) makes its window, after which everything is driven in the background again. Probe now activates the app only when it has no window. App still at the limit at 08:23 (no cost). Retrying every 20 minutes until it is not.
+- 2026-12-15: Shelved on the owner's word ("yes shelve it"). Status needs-info. Why: the mode exists to make images after Extender's daily limit, but the Image Playground app was capped together with Extender on 12-03 and 12-15 (worked only on 12-14, likely reset timing), and the system Shortcuts "Create Image" action shares the cap too. Finishing AC2–AC8 would likely add no images. Kept (commit 38daaed): Apple Development signing, `AccessibilityPermission`, the "Allow Image Playground App Control…" command. Removed: the uncommitted `--app-mode-probe` prototype; stopped the retry loop. What is known for a restart: background AX driving works once the app has a window (New Image via menu, prompt by AXValue on id PromptView, "Create Image" button id plus, image page shows "Describe a change"); a window can need one activation; image out via Edit > Copy (not yet tried). Untested lead: the app's ChatGPT style may have its own allowance.
+- Reopen when: the Image Playground app is seen making an image (any style, e.g. ChatGPT) while Extender reports the daily limit.
