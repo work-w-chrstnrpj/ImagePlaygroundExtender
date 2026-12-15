@@ -31,7 +31,11 @@ ditto build/release/Build/Products/Release/ImagePlaygroundExtender.app /Applicat
 open /Applications/ImagePlaygroundExtender.app
 ```
 
-The app is signed for this Mac only. To give it to someone else, they build it the same way on their Mac.
+The app is signed with the owner's Apple Development certificate (by its SHA-1 in the Xcode project), so macOS keeps permissions such as Accessibility across rebuilds. On another Mac, set **Signing Certificate** to that Mac's own Apple Development certificate (or `-` to sign ad hoc) before building; with ad-hoc signing an Accessibility grant is lost on every rebuild.
+
+### Accessibility access (for the Image Playground app)
+
+Driving Apple's Image Playground app needs Accessibility access. Choose **ImagePlaygroundExtender → Allow Image Playground App Control…**: Extender says whether access is on, and if not, asks macOS to list it and opens **System Settings → Privacy & Security → Accessibility**, where you turn on ImagePlaygroundExtender (add it with **+** if it is not listed). Extender never assumes the permission; it asks macOS each time.
 
 ## Make a set of images in the window
 
